@@ -26,6 +26,7 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
   let stopping = false;
   let listVersion = 1;
 
+  const isForAnotherCountry = ({ country, listCountry }: SyncState) => listCountry !== null && listCountry !== country;
   const canContinue = (state: SyncState) => state.job === 'download' && !isTooOld(state.jobStarted, now());
 
   function describeState(state: SyncState): SyncStatus['state'] {
@@ -34,13 +35,18 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     return state.lastRefresh ? 'ready' : 'empty';
   }
 
+  function describeCountry(state: SyncState): Pick<SyncStatus, 'country' | 'loadingCountry'> {
+    const loading = state.job === 'download' && isForAnotherCountry(state);
+    return { country: state.listCountry ?? state.country, loadingCountry: loading ? state.country : null };
+  }
+
   function status(): SyncStatus {
     const state = store.state();
     const { job, step, read, lastRefresh, incomplete, newTitles, stopped } = state;
     const tooOld = isTooOld(lastRefresh, now());
     return {
       state: describeState(state),
-      country: state.listCountry ?? state.country,
+      ...describeCountry(state),
       job: running ? job : null,
       step: running ? step : null,
       read,
@@ -237,11 +243,19 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     run();
   }
 
+  /** The old list is still there, so going back to it needs no download. */
+  function keepList(country: string): void {
+    log(`Going back to the list for ${country}`);
+    store.saveState({ ...NO_JOB, country, stopped: null });
+    tell();
+  }
+
   function start(country: string): void {
     const state = store.state();
     if (running) return;
     // The user asked for it, so a refused position may be given one more chance.
     if (canContinue(state) && state.country === country) return goOn({ restarted: false });
+    if (isForAnotherCountry(state) && state.listCountry === country && state.lastRefresh) return keepList(country);
     const hasList = store.counts().titles > 0;
     begin({ country, job: 'download', replace: hasList, incomplete: state.incomplete || !hasList });
   }

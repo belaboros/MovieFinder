@@ -1,8 +1,12 @@
 import { existsSync, renameSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import type { Store, SyncState } from '../domain/services.ts';
-import type { Title, TitleRow } from '../domain/title.ts';
-import { SCHEMA, VERSION } from './schema.ts';
+import type { Store, SyncState, TitleDetails } from '../domain/services.ts';
+import type { ListedTitle } from '../domain/title-list.ts';
+import type { Title } from '../domain/title.ts';
+import { myTables, toEntry, type MyTables } from './my-data.ts';
+import { STEPS } from './schema.ts';
+import { createSecondCopy, type SecondCopy } from './second-copy.ts';
 
 const SCORES_LIVE_FOR = 7 * 24 * 60 * 60 * 1000;
 const COLUMNS = 'id, kind, imdb_id, tmdb_id, name, year, overview, genres, poster, offer';
@@ -29,15 +33,27 @@ const NOTHING_YET: SyncState = {
 
 const DAMAGED = [11, 26]; // SQLite's codes for "corrupt" and "not a database"
 
-function open(file: string): DatabaseSync {
+/** Brings the tables of an older version up to date, all or nothing. */
+function update(db: DatabaseSync, version: number): void {
+  if (version === STEPS.length) return;
+  db.exec(`BEGIN; ${STEPS.slice(version).join('')} PRAGMA user_version = ${STEPS.length}; COMMIT`);
+}
+
+interface Opened {
+  db: DatabaseSync;
+  /** There was no database yet, or it was damaged. */
+  isNew: boolean;
+}
+
+function open(file: string): Opened {
   const db = new DatabaseSync(file);
   try {
     const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
-    if (version > VERSION) throw new Error('This data was saved by a newer version of MovieFinder');
+    if (version > STEPS.length) throw new Error('This data was saved by a newer version of MovieFinder');
     if (db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok') throw Object.assign(new Error(), { errcode: 11 });
     db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL');
-    if (version === 0) db.exec(`BEGIN; ${SCHEMA} COMMIT`);
-    return db;
+    update(db, version);
+    return { db, isNew: version === 0 };
   } catch (error) {
     db.close();
     throw error;
@@ -49,7 +65,7 @@ function setAside(file: string, time: Date): void {
   for (const end of ['', '-wal', '-shm']) if (existsSync(file + end)) renameSync(file + end, target + end);
 }
 
-function openOrStartAgain(file: string, now: () => Date): DatabaseSync {
+function openOrStartAgain(file: string, now: () => Date): Opened {
   try {
     return open(file);
   } catch (error) {
@@ -61,25 +77,52 @@ function openOrStartAgain(file: string, now: () => Date): DatabaseSync {
 
 type Row = Record<string, string | number | null>;
 
-const toTitleRow = (row: Row): TitleRow => ({
+const toListedTitle = (row: Row): ListedTitle => ({
   id: String(row.id),
-  kind: row.kind as TitleRow['kind'],
+  kind: row.kind as ListedTitle['kind'],
   imdbId: row.imdb_id as string | null,
   tmdbId: row.tmdb_id as number | null,
   name: String(row.name),
   year: row.year as number | null,
-  overview: String(row.overview),
   genres: JSON.parse(String(row.genres)),
-  poster: row.poster as string | null,
-  offer: row.offer as TitleRow['offer'],
+  hasPoster: row.has_poster === 1,
+  offer: row.offer as ListedTitle['offer'],
   scores: JSON.parse(String(row.scores ?? '{}')),
   styles: JSON.parse(String(row.styles ?? '[]')),
   isNew: row.is_new === 1,
+  entry: toEntry(row),
 });
 
-/** The local copy of the movie data. A damaged file is set aside, never deleted. */
-export function openStore(file: string, now: () => Date): Store {
-  const db = openOrStartAgain(file, now);
+const LIST = `
+  SELECT t.id, t.kind, t.imdb_id, t.tmdb_id, t.name, t.year, t.genres, t.poster IS NOT NULL AS has_poster, t.offer, t.is_new,
+    s.scores, s.styles, e.watched, e.rating, e.on_watchlist, e.on_blacklist
+  FROM titles t
+  LEFT JOIN scores s ON s.kind = t.kind AND s.tmdb_id = t.tmdb_id
+  LEFT JOIN entries e ON e.title_id = t.id
+  WHERE t.offer <> 'gone' OR e.watched OR e.on_watchlist OR e.on_blacklist`;
+
+/** Writes the second copy shortly after a change, so that several quick changes are written once. */
+function copyLater(copy: SecondCopy, data: () => ReturnType<MyTables['everything']>, log: (text: string) => void) {
+  let waiting: NodeJS.Timeout | undefined;
+  function writeNow(): void {
+    if (!waiting) return;
+    clearTimeout(waiting);
+    waiting = undefined;
+    try {
+      copy.write(data());
+    } catch (error) {
+      log(`The second copy of my data could not be written: ${(error as Error).message}`);
+    }
+  }
+  return { soon: () => void (waiting ??= setTimeout(writeNow, 1000).unref()), now: writeNow };
+}
+
+/** The movie data and my data on this Mac. A damaged file is set aside, never deleted. */
+export function openStore(file: string, now: () => Date, log: (text: string) => void = () => {}): Store {
+  const { db, isNew } = openOrStartAgain(file, now);
+  const mine = myTables(db);
+  const secondCopy = createSecondCopy(join(dirname(file), 'my-data.json'), now);
+  const copy = copyLater(secondCopy, () => mine.everything(state().country), log);
   const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
   function inOneStep<T>(work: () => T): T {
@@ -107,6 +150,17 @@ export function openStore(file: string, now: () => Date): Store {
     insert.run(t.id, t.kind, t.imdbId, t.tmdbId, t.name, t.year, t.overview, JSON.stringify(t.genres), t.poster, t.offer);
 
   const IS_ADDED = `s.offer <> 'gone' AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.id = s.id AND t.offer <> 'gone')`;
+
+  function restore(): void {
+    const saved = secondCopy.read();
+    if (!saved) return;
+    inOneStep(() => {
+      saved.entries.forEach(mine.saveEntry);
+      if (saved.preferencesChanged) mine.savePreferences(saved.preferences, saved.preferencesChanged);
+    });
+    log(`Restored ${saved.entries.length} entries from the second copy of my data`);
+  }
+  if (isNew) restore();
 
   return {
     state,
@@ -168,15 +222,32 @@ export function openStore(file: string, now: () => Date): Store {
       return Number(db.prepare('DELETE FROM scores WHERE fetched_at < ?').run(oldest).changes);
     },
     hasScores: () => db.prepare('SELECT 1 FROM scores LIMIT 1').get() !== undefined,
-    rows: () =>
+    list: () =>
       db
-        .prepare(
-          `SELECT t.*, s.scores, s.styles FROM titles t
-           LEFT JOIN scores s ON s.kind = t.kind AND s.tmdb_id = t.tmdb_id WHERE t.offer <> 'gone'`,
-        )
+        .prepare(LIST)
         .all()
-        .map((row) => toTitleRow(row as Row))
+        .map((row) => toListedTitle(row as Row))
         .sort((a, b) => byName.compare(a.name, b.name)),
+    title(id) {
+      const row = db
+        .prepare(
+          `SELECT t.name, t.overview, t.poster, t.imdb_id AS imdbId, s.rotten_tomatoes AS rottenTomatoes
+           FROM titles t LEFT JOIN scores s ON s.kind = t.kind AND s.tmdb_id = t.tmdb_id WHERE t.id = ?`,
+        )
+        .get(id);
+      return row ? ({ ...row } as unknown as TitleDetails) : null;
+    },
+    entry: mine.entry,
+    saveEntry(id, entry) {
+      if (!db.prepare('SELECT 1 FROM titles WHERE id = ?').get(id)) throw new Error('This title is unknown');
+      mine.saveEntry({ id, ...entry, changed: now().toISOString() });
+      copy.soon();
+    },
+    preferences: () => mine.preferences().value,
+    savePreferences(preferences) {
+      mine.savePreferences(preferences, now().toISOString());
+      copy.soon();
+    },
     countRequest(service) {
       const month = now().toISOString().slice(0, 7);
       db.prepare('INSERT INTO requests VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET count = count + 1').run(service, month);
@@ -191,6 +262,9 @@ export function openStore(file: string, now: () => Date): Store {
         const save = db.prepare('INSERT INTO keywords VALUES (?, ?) ON CONFLICT DO UPDATE SET count = count + excluded.count');
         for (const [keyword, count] of Object.entries(counts)) save.run(keyword, count);
       }),
-    close: () => db.close(),
+    close() {
+      copy.now();
+      db.close();
+    },
   };
 }

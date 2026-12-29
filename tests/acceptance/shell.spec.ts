@@ -15,7 +15,7 @@ test.afterEach(async () => {
   await running.app.close().catch(() => undefined);
 });
 
-/** Empty until slice 3. Browse and Preferences have content. */
+/** Empty at the start. */
 const LISTS = ['watchlist', 'watched', 'blacklist'];
 
 test('RUN-4: the user can open each view', async () => {
@@ -32,7 +32,7 @@ test('RUN-4: the user can open each view', async () => {
 test('RUN-4: the navigation works with the keyboard', async () => {
   const page = running.window;
   const target = page.getByRole('button', { name: 'Watchlist', exact: true });
-  for (let i = 0; i < 10 && !(await target.evaluate((el) => el === document.activeElement)); i++) {
+  for (let i = 0; i < 60 && !(await target.evaluate((el) => el === document.activeElement)); i++) {
     await page.keyboard.press('Tab');
   }
   await page.keyboard.press('Enter');

@@ -1,7 +1,10 @@
-import type { Secrets, Sync } from '../domain/services.ts';
+import type { Secrets, Sync, TitleDetails } from '../domain/services.ts';
 import { ServiceError, type ServiceId } from '../domain/request.ts';
-import type { TitleRow } from '../domain/title.ts';
+import { NO_ENTRY, type Entry } from '../domain/entry.ts';
+import { FIRST_PREFERENCES } from '../domain/preferences.ts';
+import type { ListedTitle } from '../domain/title-list.ts';
 import { movieDataCommands } from './movie-data.ts';
+import { myDataCommands } from './my-data.ts';
 import { pageCommands } from './pages.ts';
 import { createRegistry } from './registry.ts';
 import { serviceCommands } from './services.ts';
@@ -15,14 +18,27 @@ function setUp(keys: Partial<Record<ServiceId, string>> = {}) {
     if (key.startsWith('wrong')) throw new ServiceError(service, 'key');
   });
   const sync = { status: vi.fn(() => ({ state: 'ready' })), start: vi.fn(), refresh: vi.fn() };
-  const rows = [{ id: '1', name: 'One', overview: 'Long text' } as TitleRow];
+  const details: Record<string, TitleDetails> = {
+    '1': { name: 'One & only', overview: 'Long text', poster: null, imdbId: 'tt123', rottenTomatoes: 'https://www.rottentomatoes.com/m/one' },
+    odd: { name: 'Odd', overview: '', poster: null, imdbId: 'tt1/../evil', rottenTomatoes: 'https://evil.example/' },
+  };
+  const saved = { entries: {} as Record<string, Entry>, preferences: FIRST_PREFERENCES };
+  const store = {
+    list: () => [{ id: '1', name: 'One' } as ListedTitle],
+    title: (id: string) => details[id] ?? null,
+    entry: (id: string) => saved.entries[id] ?? NO_ENTRY,
+    saveEntry: (id: string, entry: Entry) => void (saved.entries[id] = entry),
+    preferences: () => saved.preferences,
+    savePreferences: (value: typeof FIRST_PREFERENCES) => void (saved.preferences = value),
+  };
   const openInBrowser = vi.fn(async () => {});
   const registry = createRegistry([
     ...serviceCommands({ secrets, checkKey, countries: async () => [{ code: 'nl', name: 'Netherlands' }] }),
-    ...movieDataCommands({ sync: sync as unknown as Sync, rows: () => rows }),
-    ...pageCommands(openInBrowser),
+    ...movieDataCommands({ sync: sync as unknown as Sync, store }),
+    ...myDataCommands(store),
+    ...pageCommands(openInBrowser, store),
   ]);
-  return { registry, keys, sync, openInBrowser, checkKey };
+  return { registry, keys, sync, openInBrowser, checkKey, saved };
 }
 
 test('tells which services can be used', async () => {
@@ -68,6 +84,11 @@ test('no answer contains a key', async () => {
     save_key: { service: 'scores', key: 'SECRET-KEY-789' },
     start_download: { country: 'nl' },
     open_page: { page: 'mdblist' },
+    open_title_page: { id: '1', site: 'imdb' },
+    get_title: { id: '1' },
+    change_entry: { id: '1', change: { rating: 5 } },
+    restore_entry: { id: '1', entry: NO_ENTRY },
+    save_preferences: FIRST_PREFERENCES,
   };
   for (const { name } of registry.list()) {
     const answer = await registry.invoke(name, inputs[name] ?? {});
@@ -85,8 +106,46 @@ test('starts and refreshes, and answers with the status', async () => {
   for (const country of ['NL', 'nld', '', '../']) expect((await registry.invoke('start_download', { country })).ok).toBe(false);
 });
 
-test('lists titles without their long texts', async () => {
-  expect(await setUp().registry.invoke('list_titles', {})).toEqual({ ok: true, value: [{ id: '1', name: 'One' }] });
+test('lists titles, and gives the description of one', async () => {
+  const { registry } = setUp();
+  expect(await registry.invoke('list_titles', {})).toEqual({ ok: true, value: [{ id: '1', name: 'One' }] });
+  expect(await registry.invoke('get_title', { id: '1' })).toEqual({ ok: true, value: { overview: 'Long text' } });
+  expect(await registry.invoke('get_title', { id: '9' })).toEqual({ ok: false, error: 'This title is unknown' });
+});
+
+test('changes an entry and puts it back', async () => {
+  const { registry, saved } = setUp();
+  await registry.invoke('change_entry', { id: '1', change: { mark: 'watchlist', on: true } });
+  const result = await registry.invoke('change_entry', { id: '1', change: { rating: 4 } });
+  const [before, after] = [{ ...NO_ENTRY, onWatchlist: true }, { ...NO_ENTRY, watched: true, rating: 4 }];
+  expect(result).toEqual({ ok: true, value: { before, after } });
+  await registry.invoke('restore_entry', { id: '1', entry: before });
+  expect(saved.entries['1']).toEqual(before);
+});
+
+const imdb = (min: unknown) => ({ ...FIRST_PREFERENCES, scores: { ...FIRST_PREFERENCES.scores, imdb: { on: true, min } } });
+test.each([
+  ...[0, 6, 2.5, '3'].map((rating) => ['change_entry', { id: '1', change: { rating } }] as const),
+  ['change_entry', { id: '1', change: { mark: 'loved', on: true } }],
+  ['save_preferences', imdb(101)],
+  ['save_preferences', imdb(7.5)],
+  ['save_preferences', { ...FIRST_PREFERENCES, styles: ['loud'] }],
+  ['save_preferences', { ...FIRST_PREFERENCES, genres: ['Opera'] }],
+] as const)('refuses wrong input for %s: %j', async (command, input) => {
+  const { registry, saved } = setUp();
+  expect((await registry.invoke(command, input)).ok).toBe(false);
+  expect(saved).toEqual({ entries: {}, preferences: FIRST_PREFERENCES });
+});
+
+test('opens the page of a title, or a search when its address is not sound', async () => {
+  const { registry, openInBrowser } = setUp();
+  for (const id of ['1', 'odd']) for (const site of ['imdb', 'rottentomatoes']) await registry.invoke('open_title_page', { id, site });
+  expect(openInBrowser.mock.calls.flat()).toEqual([
+    'https://www.imdb.com/title/tt123/',
+    'https://www.rottentomatoes.com/m/one',
+    'https://www.imdb.com/find/?q=Odd',
+    'https://www.rottentomatoes.com/search?search=Odd',
+  ]);
 });
 
 test('opens only the three known pages', async () => {

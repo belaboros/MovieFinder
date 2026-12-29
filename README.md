@@ -2,7 +2,7 @@
 
 A Mac application that helps you find the next movie or series to watch.
 
-**Status:** version 0.2.0 downloads the Apple TV titles of your country with their scores, and shows them as a plain list. Filters and your own lists come next.
+**Status:** version 0.3.0 shows the Apple TV titles of your country with posters and scores. You can filter and sort them, and keep a watchlist, a blacklist, watched titles and ratings on your Mac. The copy in Google Drive comes next.
 
 - [Download the latest release](https://github.com/belaboros/MovieFinder/releases/latest) and see [how to install it](docs/first-start.md)
 - [Requirements](docs/requirements.md)

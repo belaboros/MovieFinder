@@ -1,7 +1,7 @@
 {
   "name": "moviefinder",
   "productName": "MovieFinder",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Find the next movie or series to watch",
   "author": "Bela",
   "license": "Apache-2.0",

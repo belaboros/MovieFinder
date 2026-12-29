@@ -1,12 +1,14 @@
 import { join } from 'node:path';
 import { createCatalogue } from '../catalogue/client.ts';
 import { movieDataCommands } from '../commands/movie-data.ts';
+import { myDataCommands } from '../commands/my-data.ts';
 import { pageCommands } from '../commands/pages.ts';
 import type { AnyCommand } from '../commands/registry.ts';
 import { serviceCommands } from '../commands/services.ts';
 import { ServiceError, type ServiceId } from '../domain/request.ts';
 import type { Secrets, Sync } from '../domain/services.ts';
 import type { SyncStatus } from '../domain/sync-status.ts';
+import { createPosters, type Posters } from '../posters/posters.ts';
 import { createScores } from '../scores/client.ts';
 import { createKeychain } from '../secrets/keychain.ts';
 import { openStore } from '../store/database.ts';
@@ -18,6 +20,7 @@ export interface Addresses {
   catalogueUrl?: string | undefined;
   scoresUrl?: string | undefined;
   securityTool?: string | undefined;
+  posterOrigin?: string | undefined;
 }
 
 interface Options {
@@ -43,10 +46,18 @@ function remembering(secrets: Secrets): Secrets {
   };
 }
 
-export function connect({ folder, addresses, onStatus, openInBrowser }: Options): { commands: AnyCommand[]; sync: Sync } {
+export interface Connected {
+  commands: AnyCommand[];
+  sync: Sync;
+  posters: Posters;
+  /** Saves what is still waiting. To be called when the app ends. */
+  close(): void;
+}
+
+export function connect({ folder, addresses, onStatus, openInBrowser }: Options): Connected {
   const now = () => new Date();
-  const store = openStore(join(folder, 'moviefinder.db'), now);
   const log = createLog(join(folder, 'moviefinder.log'));
+  const store = openStore(join(folder, 'moviefinder.db'), now, log);
   const secrets = remembering(createKeychain({ tool: addresses.securityTool }));
 
   function clients(keyOf: (service: ServiceId) => Promise<string>) {
@@ -78,14 +89,24 @@ export function connect({ folder, addresses, onStatus, openInBrowser }: Options)
 
   const services = clients(savedKey);
   const sync = createSync({ ...services, store, now, onStatus, log });
+  /** These requests count as well, so the window gets the new number of free requests. */
+  const counted = <T>(answer: Promise<T>) => answer.finally(() => onStatus(sync.status()));
   const commands = [
     ...serviceCommands({
       secrets,
-      checkKey: (service, key) => clients(async () => key)[service].checkKey(),
-      countries: () => services.catalogue.countries(),
+      checkKey: (service, key) => counted(clients(async () => key)[service].checkKey()),
+      countries: () => counted(services.catalogue.countries()),
     }),
-    ...movieDataCommands({ sync, rows: () => store.rows() }),
-    ...pageCommands(openInBrowser),
+    ...movieDataCommands({ sync, store }),
+    ...myDataCommands(store),
+    ...pageCommands(openInBrowser, store),
   ];
-  return { commands, sync };
+  const posters = createPosters({
+    folder: join(folder, 'posters'),
+    addressOf: (id) => store.title(id)?.poster ?? null,
+    fetch,
+    now,
+    origin: addresses.posterOrigin,
+  });
+  return { commands, sync, posters, close: () => store.close() };
 }

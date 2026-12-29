@@ -7,7 +7,10 @@ export type Step = 'included' | 'store' | 'changes' | 'scores';
 export interface SyncStatus {
   /** "empty": nothing downloaded yet. "stopped": the last job ended early, see `error`. */
   state: 'empty' | 'running' | 'ready' | 'stopped';
+  /** The country of the visible list. */
   country: string | null;
+  /** A download for another country has started and is not finished. */
+  loadingCountry: string | null;
   job: Job | null;
   step: Step | null;
   read: number;

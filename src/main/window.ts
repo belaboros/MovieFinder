@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { extname, join, normalize, sep } from 'node:path';
 import { BrowserWindow, protocol } from 'electron';
+import type { Posters } from '../posters/posters.ts';
 
 const SCHEME = 'app';
 const HOME = `${SCHEME}://moviefinder/`;
@@ -35,10 +36,25 @@ export function pageFile(url: string, root = PAGES): string | undefined {
   return host === 'moviefinder' && file.startsWith(root + sep) ? file : undefined;
 }
 
-/** Serves the packaged pages. Everything else is "not found". */
-export function servePages(): void {
+/** The title in an address such as app://moviefinder/posters/123. */
+export function posterTitle(url: string): string | undefined {
+  const { host, pathname } = new URL(url);
+  const [, id] = /^\/posters\/([^/]+)$/.exec(pathname) ?? [];
+  return host === 'moviefinder' && id ? decodeURIComponent(id) : undefined;
+}
+
+async function servePoster(titleId: string, posters: Pick<Posters, 'get'>, signal: AbortSignal): Promise<Response> {
+  const poster = await posters.get(titleId, signal);
+  if (!poster) throw new Error('There is no poster');
+  return new Response(poster.data, { headers: { 'content-type': poster.type, 'x-content-type-options': 'nosniff' } });
+}
+
+/** Serves the packaged pages and the posters. Everything else is "not found". */
+export function servePages(posters: Pick<Posters, 'get'>): void {
   protocol.handle(SCHEME, async (request) => {
     try {
+      const titleId = posterTitle(request.url);
+      if (titleId) return await servePoster(titleId, posters, request.signal);
       const file = pageFile(request.url);
       if (!file) throw new Error('Outside the packaged pages');
       const type = TYPES[extname(file)] ?? 'application/octet-stream';

@@ -55,6 +55,12 @@ const SHELF: Record<string, string[]> = {
   'apple.rent,apple.buy': ['rent', 'buy'],
 };
 
+/** One grey dot. The answer for each poster address on this server. */
+const POSTER = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAAAAAA6fptVAAAACklEQVR4nGNoAAAAggCBd81ytgAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 function toShow(t: StandInTitle, country: string) {
   return {
     itemType: 'show',
@@ -204,6 +210,7 @@ export async function startStandIn(options: { titles?: StandInTitle[]; port?: nu
     const request: SeenRequest = { path: url.pathname, query, key, body: await readBody(message) };
     requests.push(request);
     await Promise.all(holds.filter((h) => h.path === request.path && h.matches(request)).map((h) => h.until));
+    if (request.path.startsWith('/posters/')) return void response.writeHead(200, { 'content-type': 'image/png' }).end(POSTER);
     const refused = refusal(request);
     if (refused) return refuse(refused, response);
     const answer = answers[request.path]?.(request);

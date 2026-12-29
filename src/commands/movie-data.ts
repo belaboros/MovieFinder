@@ -1,21 +1,13 @@
 import { z } from 'zod';
-import type { Sync } from '../domain/services.ts';
-import type { TitleRow } from '../domain/title.ts';
+import type { Store, Sync } from '../domain/services.ts';
 import type { AnyCommand } from './registry.ts';
 
 interface Options {
   sync: Sync;
-  rows(): TitleRow[];
+  store: Pick<Store, 'list' | 'title'>;
 }
 
-/** The list does not show the long texts, so they are not sent to the window. */
-function withoutOverview(row: TitleRow): Omit<TitleRow, 'overview'> {
-  const copy: Partial<TitleRow> = { ...row };
-  delete copy.overview;
-  return copy as Omit<TitleRow, 'overview'>;
-}
-
-export function movieDataCommands({ sync, rows }: Options): AnyCommand[] {
+export function movieDataCommands({ sync, store }: Options): AnyCommand[] {
   const nothing = z.strictObject({});
   return [
     {
@@ -46,7 +38,17 @@ export function movieDataCommands({ sync, rows }: Options): AnyCommand[] {
       name: 'list_titles',
       description: 'Lists all titles with their scores, sorted by name',
       input: nothing,
-      run: async () => rows().map(withoutOverview),
+      run: async () => store.list(),
+    },
+    {
+      name: 'get_title',
+      description: 'Returns the description of one title',
+      input: z.strictObject({ id: z.string() }),
+      run: async ({ id }: { id: string }) => {
+        const title = store.title(id);
+        if (!title) throw new Error('This title is unknown');
+        return { overview: title.overview };
+      },
     },
   ];
 }

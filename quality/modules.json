@@ -15,6 +15,10 @@
     "mayUse": ["domain"],
     "purpose": "Keeps the movie data in the local SQLite database"
   },
+  "posters": {
+    "mayUse": ["domain"],
+    "purpose": "Downloads the posters and keeps them on the disk"
+  },
   "secrets": {
     "mayUse": ["domain"],
     "purpose": "Keeps the keys of the services in the macOS Keychain"
@@ -40,7 +44,7 @@
     "purpose": "MCP server that lets Claude call the app directly, in test builds only"
   },
   "main": {
-    "mayUse": ["domain", "catalogue", "scores", "store", "secrets", "sync", "commands", "bridge", "test-server"],
+    "mayUse": ["domain", "catalogue", "scores", "store", "posters", "secrets", "sync", "commands", "bridge", "test-server"],
     "purpose": "Creates the modules and connects them. Also the window, single instance, start and exit"
   }
 }

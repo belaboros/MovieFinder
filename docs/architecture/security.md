@@ -14,7 +14,8 @@
 | Another program reads a key from the list of running programs | Keys go to the `security` tool through its input, not on its command line | Unit test |
 | A test uses the real services or keys | Test builds and the start check use an address that leads nowhere, unless a test gives another one. Release builds ignore such settings | Acceptance test |
 | A service sends harmful or odd data | Every title is checked. Links are kept only when they lead to the expected site | Unit tests |
-| The window opens a harmful page | It can only name one of three known pages. The main process holds the addresses | Unit test |
+| A poster address leads somewhere else | Posters come only from the service's own picture server, over an encrypted connection, with at most 2 MB each and only as pictures. A redirect to another server is refused | Unit tests |
+| The window opens a harmful page | It can only name one of three known pages, or a title. The main process holds or builds the addresses, which lead only to the known sites | Unit test |
 
 ## Known limits
 

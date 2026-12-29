@@ -96,6 +96,7 @@ The database lives in the application's own folder under `~/Library/Application 
 | Sync state | Last refresh, saved position in a download, requests used this month, changes to my data not yet uploaded, movie data not yet uploaded |
 
 - Every change is saved at once (P-16).
+- *Added with slice 3:* entries and preferences also have a second copy, `my-data.json`, next to the database. It is written within a second of a change, and read when the database is damaged. Slice 4 uploads the same format.
 - A title in "my entries" is never deleted. If it leaves Apple TV, it stays in the lists with the label "No longer on Apple TV" and disappears from Browse (P-3).
 - Removing a mark keeps an empty entry with its time, so that an older copy from Drive cannot bring the mark back.
 
