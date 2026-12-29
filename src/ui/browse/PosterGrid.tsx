@@ -41,25 +41,30 @@ interface Layout {
   top: number;
 }
 
-/** When the number of columns or the height above the grid changes, the opened title, or else the first one in view, stays where it is on the screen. */
+const heightOf = (index: number, { columns, rowHeight, top }: Layout) => top + Math.floor(index / columns) * rowHeight;
+
+/** For example by a new notice above the grid. */
+const isMoved = (before: Layout, after: Layout, scrolled: number) => before.top !== after.top && scrolled > before.top;
+
+/** The opened title when it is in view, or else the first title in view. */
+function findSteady(before: Layout, opened: number, { scrollTop, clientHeight }: HTMLElement): number {
+  const y = heightOf(opened, before) - scrollTop;
+  if (opened >= 0 && y > -before.rowHeight && y < clientHeight) return opened;
+  return Math.max(0, Math.ceil((scrollTop - before.top) / before.rowHeight)) * before.columns;
+}
+
+/** When the number of columns or the height above the grid changes, the titles stay where they are on the screen. */
 function useSteadyView(scroller: RefObject<HTMLElement | null>, { columns, rowHeight, top }: Layout, items: Prepared[], open: string | null) {
   const last = useRef<Layout & { open: string | null }>(null);
   useLayoutEffect(() => {
     const before = last.current;
-    last.current = { columns, rowHeight, top, open: open ?? before?.open ?? null };
+    const after = { columns, rowHeight, top, open: open ?? before?.open ?? null };
+    last.current = after;
     const main = scroller.current;
-    if (!before || !main || !before.top) return;
-    const isMoved = before.top !== top && main.scrollTop > before.top; // For example by a new notice above the grid.
-    if (before.rowHeight === rowHeight && !isMoved) return;
-    const heightOf = (index: number, layout: Layout) => layout.top + Math.floor(index / layout.columns) * layout.rowHeight;
-    const isInView = (index: number) => {
-      const y = heightOf(index, before) - main.scrollTop;
-      return index >= 0 && y > -before.rowHeight && y < main.clientHeight;
-    };
-    const opened = items.findIndex(({ title }) => title.id === last.current?.open);
-    const first = Math.max(0, Math.ceil((main.scrollTop - before.top) / before.rowHeight)) * before.columns;
-    const steady = isInView(opened) ? opened : first;
-    if (main.scrollTop > 0) main.scrollTop += heightOf(steady, { columns, rowHeight, top }) - heightOf(steady, before);
+    if (!before?.top || !main?.scrollTop) return;
+    if (before.rowHeight === rowHeight && !isMoved(before, after, main.scrollTop)) return;
+    const steady = findSteady(before, items.findIndex(({ title }) => title.id === after.open), main);
+    main.scrollTop += heightOf(steady, after) - heightOf(steady, before);
   }, [scroller, columns, rowHeight, top, items, open]);
 }
 
