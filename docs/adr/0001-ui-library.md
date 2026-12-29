@@ -1,10 +1,10 @@
 # ADR 0001: UI library for the MovieFinder desktop app
 
-- **Status:** Proposed. Bela decides.
+- **Status:** Accepted. Bela chose Electron and React on 29 December 2026.
 - **Date:** 29 December 2026
 - **Scope:** the desktop shell, the UI library inside it, and how Claude tests the result
 
-## Decision proposed
+## Decision
 
 1. Build the UI with **Electron, React and TypeScript**.
 2. Use **Playwright** for the user acceptance tests that decide whether a change may be merged. These tests click and type like a user.
@@ -84,7 +84,7 @@ Playwright itself [supports WebMCP since version 1.64](https://playwright.dev/do
 
 ### React inside the window
 
-React is proposed because it has mature accessible components, such as [React Aria](https://react-aria.adobe.com), and libraries that draw only the visible rows of a long list. Accessible components have clear roles and labels, which help people who use assistive technology and also let Playwright find controls reliably. Svelte and Vue would work with the same tests. This part is a judgement, not a trial result.
+React was chosen because it has mature accessible components, such as [React Aria](https://react-aria.adobe.com), and libraries that draw only the visible rows of a long list. Accessible components have clear roles and labels, which help people who use assistive technology and also let Playwright find controls reliably. Svelte and Vue would work with the same tests. This part is a judgement, not a trial result.
 
 ## What we tried
 
@@ -126,7 +126,7 @@ The speed result covers simple data in memory. It does not include posters, a da
 - Playwright's Electron support is labelled experimental. WebdriverIO's Electron service is the fallback.
 - System dialogs must be replaced by stand-ins in Playwright tests, so they need a separate manual check.
 
-## To confirm before accepting
+## Still to confirm
 
 - Repeat the trial on a Mac, both locally and on a GitHub Mac machine.
 
