@@ -19,6 +19,7 @@ This document has four parts, and an item moves from one to another only when it
 
 | Area | In the MVP |
 |---|---|
+| Home country | Chosen by the user, not fixed (PREF-1) |
 | Streaming provider | Apple TV only |
 | Permanent storage | Google Drive |
 | Scores | IMDb, Tomatometer, Popcornmeter, TMDB user score and Metacritic Metascore |
@@ -31,7 +32,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 
 | ID | Requirement |
 |---|---|
-| PREF-1 | The user can set a home country. |
+| PREF-1 | The user selects a home country at the first start, and can change it later in the preferences dialog. *Decided 29 December 2026.* |
 | PREF-2 | The user can set their current streaming subscriptions, such as Apple TV, Netflix and HBO. |
 | PREF-3 | The user can set genres of interest, such as sci-fi, thriller, comedy and drama. |
 | PREF-4 | The user can set styles or sub-genres, such as sitcom, slow-burning and dystopian. |
@@ -94,6 +95,8 @@ IDs are not reused. P-5 is now part of PREF-5.
 | P-3 | A refresh never changes watched marks, personal ratings or the watchlist, even when a title leaves a service. | This data cannot be downloaded again. |
 | P-4 | If the last refresh is too old for the source to list the changes, download everything again. | The recommended source only looks back 31 days. |
 | P-18 | For the MVP, count only titles included in the Apple TV subscription, not titles to rent or buy in Apple's store. | The goal is to find titles on the user's subscriptions. |
+| P-19 | When the user changes the home country, download the full catalogue for the new country. Keep watched marks, personal ratings and the watchlist. | Catalogues differ by country, and a list of changes only works within one country. |
+| P-20 | At the first start, ask for the country before the first download begins. | The download depends on the country. |
 
 ### Scores
 
@@ -191,9 +194,8 @@ At an estimated 5–10 KB of text per title, Apple TV is about 2–4 MB and all 
 ## 4. Open questions
 
 1. Is the recommended pair of data sources acceptable, now that the MVP should fit both free plans?
-2. Which home country should the MVP be tested with?
-3. Are Trakt and Letterboxd correctly left out of the MVP scores?
-4. Does RUN-1 cover different computers as well as one computer? P-11 to P-13 assume that it does.
-5. Is the application for personal use only, or will it be shared or sold? Several sources restrict commercial use.
-6. Should the year of publication (BROWSE-4) be a filter, a sort order, or both?
-7. Which of the other proposals in section 2 are accepted?
+2. Are Trakt and Letterboxd correctly left out of the MVP scores?
+3. Does RUN-1 cover different computers as well as one computer? P-11 to P-13 assume that it does.
+4. Is the application for personal use only, or will it be shared or sold? Several sources restrict commercial use.
+5. Should the year of publication (BROWSE-4) be a filter, a sort order, or both?
+6. Which of the other proposals in section 2 are accepted?
