@@ -81,6 +81,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | RUN-1 | The application prevents the same user from running it in multiple instances. *Decided 29 December 2026.* |
 | RUN-2 | The application runs locally on the user's computer. *Decided 29 December 2026.* |
 | RUN-3 | The application is fast and responsive when it works with the locally downloaded data. Refresh and upload may be slower. *Decided 29 December 2026.* |
+| RUN-4 | The user interface is user-friendly. *Stated 29 December 2026.* |
 
 ## 2. Proposals, not yet agreed
 
