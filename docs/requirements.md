@@ -68,6 +68,8 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | USER-1 | The user can mark titles as already watched. |
 | USER-2 | The user can give a personal rating from 1 to 5. |
 | USER-3 | The user can add titles to a watchlist. |
+| USER-4 | The user can put movies on a blacklist, which lists the movies they have chosen not to watch. *Decided 29 December 2026.* |
+| USER-5 | The user can choose to hide or show the movies on the blacklist. *Decided 29 December 2026.* |
 
 ### Storage and running
 
@@ -93,11 +95,19 @@ IDs are not reused. P-5 is now part of PREF-5.
 |---|---|---|
 | P-1 | Read "all the movie metadata" in DATA-1 as every title on the user's chosen subscriptions in their country. | The user cannot stream anything outside that set. |
 | P-2 | A refresh also covers titles that left a service and scores that changed, not only new titles. | Otherwise the local list slowly becomes wrong. |
-| P-3 | A refresh never changes watched marks, personal ratings or the watchlist, even when a title leaves a service. | This data cannot be downloaded again. |
+| P-3 | A refresh never changes watched marks, personal ratings, the watchlist or the blacklist, even when a title leaves a service. | This data cannot be downloaded again. |
 | P-4 | If the last refresh is too old for the source to list the changes, download everything again. | The recommended source only looks back 31 days. |
 | P-18 | For the MVP, count only titles included in the Apple TV subscription, not titles to rent or buy in Apple's store. | The goal is to find titles on the user's subscriptions. |
-| P-19 | When the user changes the home country, download the full catalogue for the new country. Keep watched marks, personal ratings and the watchlist. | Catalogues differ by country, and a list of changes only works within one country. |
+| P-19 | When the user changes the home country, download the full catalogue for the new country. Keep watched marks, personal ratings, the watchlist and the blacklist. | Catalogues differ by country, and a list of changes only works within one country. |
 | P-20 | At the first start, ask for the country before the first download begins. | The download depends on the country. |
+
+### Blacklist
+
+| ID | Proposal | Reason |
+|---|---|---|
+| P-21 | The blacklist covers series as well as movies. | The application lists both, and the user may want to skip either. |
+| P-22 | Hide blacklisted titles by default. | The user has already decided not to watch them. |
+| P-23 | Putting a title on the blacklist takes it off the watchlist. | The two lists contradict each other. |
 
 ### Scores
 
@@ -112,7 +122,7 @@ IDs are not reused. P-5 is now part of PREF-5.
 | ID | Proposal | Reason |
 |---|---|---|
 | P-8 | Keep the local copy in a SQLite database. Google Drive itself is now agreed in STORE-1. | It gives fast filtering and sorting without a server. |
-| P-15 | Include watched marks, personal ratings and the watchlist in every upload, with the preferences. | STORE-3 names only movie data and preferences, but this data cannot be downloaded again. |
+| P-15 | Include watched marks, personal ratings, the watchlist and the blacklist in every upload, with the preferences. | STORE-3 names only movie data and preferences, but this data cannot be downloaded again. |
 | P-16 | Save every change to the local disk at once. If the user skips the upload or the application crashes, offer the upload again at the next start. | Uploads happen only on request or at exit, so Drive can be behind the local copy. |
 | P-17 | On first execution, restore an existing copy from Drive before downloading movie data. | The user keeps their own data when they move to a new computer. |
 | P-9 | Synchronize exported files in a visible Drive folder, not the live database file. | A live database file can be corrupted by syncing, and Google [deletes the hidden app folder](https://developers.google.com/workspace/drive/api/guides/appdata) when the app is disconnected. |
