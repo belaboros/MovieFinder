@@ -36,6 +36,7 @@
 package.json, tsconfig.json, electron.vite.config.ts, eslint.config.js, vitest.config.ts,
 playwright.config.ts, electron-builder.yml, .dependency-cruiser.cjs
 src/domain/views.ts            the five views and their texts
+src/domain/command.ts          result and app info types, shared with the window
 src/commands/registry.ts       runs a named command after checking its input
 src/commands/app-info.ts       first command
 src/bridge/contract.ts         message names and types
@@ -83,7 +84,7 @@ test('lists the views in the order of the prototype', () => {
 
 ### Task 2: Command registry
 
-**Files:** Create `src/commands/registry.ts`, `src/commands/app-info.ts`, and a test for each
+**Files:** Create `src/domain/command.ts` (types `Result` and `AppInfo`, because `bridge` may not use `commands`), `src/commands/registry.ts`, `src/commands/app-info.ts`, and a test for each
 
 **Interfaces:**
 - Produces: `interface Command<I, O> { name: string; description: string; input: ZodType<I>; run(input: I): Promise<O> }`; `createRegistry(commands): Registry` with `list(): { name; description; input }[]` and `invoke(name: string, input: unknown): Promise<Result>`; `type Result = { ok: true; value: unknown } | { ok: false; error: string }`; `appInfoCommand(info: AppInfo): Command<{}, AppInfo>` named `get_app_info`; `interface AppInfo { name: string; version: string }`
@@ -115,7 +116,7 @@ test('refuses two commands with the same name', () => {
 ```
 
 - [ ] **Step 2:** Run `npm test`. Expected: FAIL, `registry` not found.
-- [ ] **Step 3:** Implement both files.
+- [ ] **Step 3:** Implement the three files.
 - [ ] **Step 4:** Run `npm test`. Expected: PASS.
 - [ ] **Step 5:** Commit "Add the command registry".
 
