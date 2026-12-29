@@ -97,7 +97,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 
 | ID | Requirement |
 |---|---|
-| DEV-1 | The owner tests the prototype before specification-driven development starts. |
+| DEV-1 | The owner tests the prototype before specification-driven development starts. *Done: the owner accepted the prototype on 29 December 2026.* |
 | DEV-2 | Development is specification-driven and uses [Superpowers](https://github.com/obra/superpowers) by obra. |
 | DEV-3 | Claude can test the application automatically. |
 | DEV-4 | There are automated end-to-end user acceptance tests. |
