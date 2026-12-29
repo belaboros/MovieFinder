@@ -177,7 +177,8 @@ test('The opened title stays in view, and gets the focus back', async () => {
   });
   const card = window.locator(`#${id}`);
   const top = (await card.boundingBox())!.y;
-  await card.click();
+  // A click by Playwright would first scroll the whole card into view.
+  await card.evaluate((button: HTMLElement) => button.click());
   await expect(window.getByRole('complementary', { name: 'Title details' })).toBeVisible();
   await expect.poll(async () => Math.abs(((await card.boundingBox())?.y ?? 1e6) - top)).toBeLessThan(3);
   await window.keyboard.press('Escape');
