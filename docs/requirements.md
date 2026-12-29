@@ -111,6 +111,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | DEV-12 | Releases are not signed by Apple for now, because the owner is the only user. |
 | DEV-13 | The UI library is selected in an architecture decision record (ADR). It compares the alternatives on how well they support fully automated testing by Claude and on user-friendliness. It includes the latest UI frameworks that agents can call directly. |
 | DEV-14 | Agents can run the end-to-end user acceptance tests by calling the application directly, rather than by simulating mouse clicks, for example through Playwright. |
+| DEV-15 | The UI is built with Electron and React. The reasons and the discarded alternatives are in [ADR 0001](https://github.com/belaboros/MovieFinder/pull/2). |
 
 Superpowers is a set of skills for coding agents. It first works out a written design with the owner and waits for approval. It then writes a plan of small tasks, and builds each one test-first with code reviews.
 
@@ -275,7 +276,7 @@ At an estimated 5–10 KB of text per title, the MVP with Apple's store is about
 
 Checked on 29 December 2026 from public documentation.
 
-- **The UI library is compared in ADR 0001**, proposed in [pull request 2](https://github.com/belaboros/MovieFinder/pull/2). The owner has not decided yet.
+- **The reasons for Electron and React (DEV-15) are in [ADR 0001](https://github.com/belaboros/MovieFinder/pull/2)**, in pull request 2.
 - **Tests on GitHub cost nothing.** GitHub's standard Mac machines are [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 - **Diagrams may change more than expected.** Diagram Design's own documentation says that the same request can produce a different layout each time, and suggests Mermaid for documentation that changes often. Redrawing only the diagrams affected by a pull request limits this.
 - **Security fixes need the right access.** The Claude GitHub App [can read Dependabot alerts](https://code.claude.com/docs/en/github-actions.md), but its listed permissions do not name code scanning alerts, so this needs a check during setup.
@@ -288,5 +289,5 @@ Checked on 29 December 2026 from public documentation.
 4. Will the application later be shared or sold? The owner is the only user right now, but several sources restrict commercial use.
 5. Should the year of publication (BROWSE-4) be a filter, a sort order, or both?
 6. Which of the other proposals in section 2 are accepted?
-7. Which UI library is selected? [ADR 0001](https://github.com/belaboros/MovieFinder/pull/2) proposes one. It also proposes that acceptance tests click through the screen and that direct calls only support them, which differs from DEV-14. If the owner accepts that, DEV-14 changes.
+7. How do the acceptance tests run? [ADR 0001](https://github.com/belaboros/MovieFinder/pull/2) proposes that they click through the screen and that direct calls only support them, because a direct call can succeed while the button is broken. This differs from DEV-14, and the choice of Electron and React did not settle it.
 8. Are the quality limits in P-31 acceptable as a start?
