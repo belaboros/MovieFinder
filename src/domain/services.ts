@@ -56,8 +56,9 @@ export interface Store {
   /** Keeps titles aside, and saves the position in the same transaction. */
   savePage(titles: Title[], change: Partial<SyncState>): void;
   /** Makes the titles that were kept aside visible, all at once. "replace" also marks the others as gone. */
-  publish(mode: 'add' | 'replace', change?: Partial<SyncState>): { added: number };
-  discardStaging(): void;
+  publish(mode: 'add' | 'replace', options: { markNew: boolean; state?: Partial<SyncState> }): { added: number };
+  /** Forgets what an earlier job had kept aside, and starts with the given position. */
+  startJob(state: Partial<SyncState>): void;
   tmdbIds(kind: Kind, from: 'staging' | 'titles'): number[];
   saveScores(scores: TitleScores[]): void;
   removeExpiredScores(): number;
