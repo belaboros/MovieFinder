@@ -9,7 +9,7 @@ This document has five parts, and an item moves from one to another only when it
 - [Agreed requirements](#1-agreed-requirements) were stated or decided by the project owner.
 - [Proposals](#2-proposals-not-yet-agreed) are suggestions that the owner has not confirmed. Do not treat them as requirements.
 - [Data source comparison](#3-data-source-comparison) supports the main open choice.
-- [UI technology comparison](#4-ui-technology-comparison) supports the choice of a UI library.
+- [UI technology comparison](#4-ui-technology-comparison) is a first look that feeds the coming ADR on the UI library.
 - [Open questions](#5-open-questions) need an answer from the owner.
 
 ## 1. Agreed requirements
@@ -108,6 +108,8 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | DEV-10 | Generated code is rejected automatically if its quality metrics are not good enough. |
 | DEV-11 | The architecture documentation in `docs/architecture/`, including the metrics, is updated before each pull request. This replaces the earlier idea of generating it in a pre-commit hook. |
 | DEV-12 | Releases are not signed by Apple for now, because the owner is the only user. |
+| DEV-13 | The UI library is selected in an architecture decision record (ADR). It compares the alternatives on how well they support fully automated testing by Claude and on user-friendliness. It includes the latest UI frameworks that agents can call directly. |
+| DEV-14 | Agents can run the end-to-end user acceptance tests by calling the application directly, rather than by simulating mouse clicks, for example through Playwright. |
 
 Superpowers is a set of skills for coding agents. It first works out a written design with the owner and waits for approval. It then writes a plan of small tasks, and builds each one test-first with code reviews.
 
@@ -132,7 +134,7 @@ Diagram Design is also an agent skill. An agent such as Claude draws each diagra
 
 ## 2. Proposals, not yet agreed
 
-IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5, P-28 by DEV-11, and P-37 by DEV-12.
+IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5, P-26 by DEV-13, P-28 by DEV-11, and P-37 by DEV-12.
 
 ### Movie data
 
@@ -181,7 +183,6 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 
 | ID | Proposal | Reason |
 |---|---|---|
-| P-26 | Build the UI with Electron and TypeScript, and test it with Playwright. See [section 4](#4-ui-technology-comparison). | It is the best fit found for DEV-4 and DEV-5. |
 | P-27 | Run the automated tests against recorded sample data, not the live data sources. | Tests stay repeatable and do not use up the monthly request limits. |
 | P-29 | On every pull request, GitHub runs the tests and quality checks and checks that the architecture documentation is up to date. Merging is blocked when any of them fails. | This makes DEV-10 and DEV-11 hold without relying on anyone's memory. |
 | P-30 | Export the diagrams as SVG with system fonts, and show them in Markdown pages. | GitHub does not display HTML files as pages, and the default style loads fonts from Google. |
@@ -273,9 +274,7 @@ At an estimated 5–10 KB of text per title, the MVP with Apple's store is about
 
 Checked on 29 December 2026 from public documentation. Nothing was built or run.
 
-### Recommendation
-
-Use **Electron with TypeScript**, tested with **Playwright**. The MVP runs only on Mac, so what matters most is how well end-to-end tests work there. The framework used inside the window, such as React, does not change how the tests work and can be chosen during the specification.
+**The choice is open.** It will be made in the ADR required by DEV-13, which is being written separately. This first look covers only three options. It was made before DEV-14 and compares tools that mostly drive the user interface from outside, so it does not show which option agents can call directly.
 
 | | Electron | Tauri | SwiftUI |
 |---|---|---|---|
@@ -286,11 +285,9 @@ Use **Electron with TypeScript**, tested with **Playwright**. The MVP runs only 
 | Later Windows version | Yes | Yes | No |
 | Example size on Mac | [323 MB](https://betterstack.com/community/guides/scaling-nodejs/tauri-vs-electron-vs-deno-vs-electrobun/) | [57 MB](https://betterstack.com/community/guides/scaling-nodejs/tauri-vs-electron-vs-deno-vs-electrobun/) | Not checked |
 
-The main price of Electron is its size. Tauri is the alternative if a small download matters more than the simplest testing.
-
 ### Points to handle
 
-- **Test build and release build differ slightly.** Playwright needs an Electron debugging setting that a secure release would normally switch off. The end-to-end tests would run on a build that is otherwise identical, followed by a short start-up check of the real release.
+- **With Electron, the test build and release build would differ slightly.** Playwright needs an Electron debugging setting that a secure release would normally switch off. The end-to-end tests would run on a build that is otherwise identical, followed by a short start-up check of the real release.
 - **Tests on GitHub cost nothing.** GitHub's standard Mac machines are [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 - **Diagrams may change more than expected.** Diagram Design's own documentation says that the same request can produce a different layout each time, and suggests Mermaid for documentation that changes often. Redrawing only the diagrams affected by a pull request limits this.
 - **Security fixes need the right access.** The Claude GitHub App [can read Dependabot alerts](https://code.claude.com/docs/en/github-actions.md), but its listed permissions do not name code scanning alerts, so this needs a check during setup.
@@ -303,5 +300,5 @@ The main price of Electron is its size. Tauri is the alternative if a small down
 4. Will the application later be shared or sold? The owner is the only user right now, but several sources restrict commercial use.
 5. Should the year of publication (BROWSE-4) be a filter, a sort order, or both?
 6. Which of the other proposals in section 2 are accepted?
-7. Is Electron accepted as the UI technology, in spite of its size (P-26)?
+7. Which UI library is selected? The ADR in DEV-13 will answer this.
 8. Are the quality limits in P-31 acceptable as a start?
