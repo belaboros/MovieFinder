@@ -22,7 +22,9 @@
     "test:acceptance": "playwright test",
     "postinstall": "install-electron",
     "quality": "tsx quality/metrics.ts && tsx quality/architecture.ts",
-    "metrics:write": "tsx quality/metrics.ts --write"
+    "metrics:write": "tsx quality/metrics.ts --write",
+    "package:mac": "npm run build && electron-builder --mac --publish never",
+    "check:release": "node tests/release/check.mjs"
   },
   "dependencies": {
     "@fontsource/roboto": "6.0.1",
@@ -33,6 +35,8 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@electron/fuses": "2.1.3",
     "@eslint/js": "10.0.1",
     "@playwright/test": "1.66.1",
     "@types/node": "24.19.5",

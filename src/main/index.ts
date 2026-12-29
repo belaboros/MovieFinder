@@ -1,17 +1,25 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { app, ipcMain, type BrowserWindow } from 'electron';
 import { CHANNEL, parseViewState, type ViewState } from '../bridge/contract.ts';
 import { appInfoCommand } from '../commands/app-info.ts';
 import { createRegistry, type Registry } from '../commands/registry.ts';
+import { runSmokeTest, SMOKE_OPTION } from './smoke.ts';
 import { bringToFront, openWindow, registerPages, servePages } from './window.ts';
 
 let window: BrowserWindow | undefined;
 let viewState: ViewState = { view: 'browse' };
+let screenIsDrawn = () => {};
+const firstScreen = new Promise<void>((done) => (screenIsDrawn = done));
+const isSmokeTest = process.argv.includes(SMOKE_OPTION);
 
 function connectBridge(): Registry {
   const registry = createRegistry([appInfoCommand({ name: app.name, version: app.getVersion() })]);
   ipcMain.handle(CHANNEL.invoke, (_event, name: unknown, input: unknown) => registry.invoke(String(name), input));
   ipcMain.on(CHANNEL.viewState, (_event, state: unknown) => {
     viewState = parseViewState(state) ?? viewState;
+    screenIsDrawn();
   });
   return registry;
 }
@@ -38,9 +46,14 @@ async function start(): Promise<void> {
   const registry = connectBridge();
   if (__TEST_BUILD__) await openTestServer(registry);
   window = openWindow();
+  if (isSmokeTest) {
+    void runSmokeTest({ firstScreen, version: app.getVersion(), print: console.log, exit: (code) => app.exit(code) });
+  }
 }
 
 registerPages();
+// The start check must not touch the user's data or meet a running copy.
+if (isSmokeTest) app.setPath('userData', mkdtempSync(join(tmpdir(), 'moviefinder-smoke-')));
 if (__TEST_BUILD__ && process.env.MOVIEFINDER_USER_DATA) {
   app.setPath('userData', process.env.MOVIEFINDER_USER_DATA);
 }

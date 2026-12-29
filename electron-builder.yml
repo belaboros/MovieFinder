@@ -1,0 +1,30 @@
+appId: io.github.belaboros.moviefinder
+productName: MovieFinder
+artifactName: MovieFinder-${version}-${arch}.${ext}
+directories:
+  output: dist
+  buildResources: build
+files:
+  - out/**
+  - package.json
+  # Vite has already put the libraries into out/.
+  - '!node_modules/**'
+npmRebuild: false
+publish: null
+mac:
+  category: public.app-category.entertainment
+  target:
+    - target: dmg
+      arch: arm64
+    - target: zip
+      arch: arm64
+  # An "ad hoc" signature: enough for Apple silicon to run the app, without an Apple account (DEV-12).
+  identity: '-'
+  hardenedRuntime: false
+  gatekeeperAssess: false
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
