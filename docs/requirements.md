@@ -89,6 +89,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | RUN-3 | The application is fast and responsive when it works with the locally downloaded data. Refresh and upload may be slower. *Decided 29 December 2026.* |
 | RUN-4 | The user interface is user-friendly. *Stated 29 December 2026.* |
 | RUN-5 | The MVP supports only Mac. *Decided 29 December 2026.* |
+| RUN-6 | The application uses the dark theme "Charcoal", in the style of YouTube's dark mode: neutral near-black, light grey buttons, blue links and the Roboto font. *Decided 29 December 2026.* |
 
 ### Development
 
