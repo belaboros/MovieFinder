@@ -1,10 +1,10 @@
-import { mkdtempSync, readFileSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { createLog } from './log.ts';
+import { temporaryFolder } from '../../tests/support/temp-folder.ts';
 
 test('adds lines with their time, and never grows beyond its limit', () => {
-  const file = join(mkdtempSync(join(tmpdir(), 'moviefinder-log-')), 'moviefinder.log');
+  const file = join(temporaryFolder(), 'moviefinder.log');
   const log = createLog(file, 2000);
   for (let i = 0; i < 100; i++) log(`line ${i}\nwith a break`);
   expect(statSync(file).size).toBeLessThanOrEqual(2000);

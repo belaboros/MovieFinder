@@ -1,7 +1,7 @@
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createKeychain } from './keychain.ts';
+import { temporaryFolder } from '../../tests/support/temp-folder.ts';
 
 const tool = resolve(import.meta.dirname, '../../tests/stand-in/security.mjs');
 const NAME = 'MovieFinder-MDBList';
@@ -10,7 +10,7 @@ const content = () => JSON.parse(readFileSync(file, 'utf8'));
 const start = (data: object) => writeFileSync(file, JSON.stringify({ items: [], calls: [], ...data }));
 
 beforeEach(() => {
-  file = join(mkdtempSync(join(tmpdir(), 'moviefinder-keys-')), 'keychain.json');
+  file = join(temporaryFolder(), 'keychain.json');
   vi.stubEnv('STAND_IN_KEYCHAIN', file);
   start({});
 });

@@ -1,9 +1,9 @@
-import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Title, TitleScores } from '../domain/title.ts';
 import { openStore } from './database.ts';
+import { temporaryFolder } from '../../tests/support/temp-folder.ts';
 
 let clock: Date;
 let file: string;
@@ -12,7 +12,7 @@ const open = () => openStore(file, now);
 
 beforeEach(() => {
   clock = new Date('2026-12-29T12:00:00Z');
-  file = join(mkdtempSync(join(tmpdir(), 'moviefinder-store-')), 'moviefinder.db');
+  file = join(temporaryFolder(), 'moviefinder.db');
 });
 
 const title = (id: string, change: Partial<Title> = {}): Title => ({

@@ -1,5 +1,3 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inventTitles, KEYS, startStandIn, type StandIn, type StandInTitle } from '../../tests/stand-in/server.ts';
 import { createCatalogue } from '../catalogue/client.ts';
@@ -8,6 +6,7 @@ import type { SyncStatus } from '../domain/sync-status.ts';
 import { createScores } from '../scores/client.ts';
 import { openStore } from '../store/database.ts';
 import { createSync } from './engine.ts';
+import { temporaryFolder } from '../../tests/support/temp-folder.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 let service: StandIn;
@@ -39,7 +38,7 @@ function open() {
 }
 async function begin(titles?: StandInTitle[]) {
   service = await startStandIn(titles ? { titles } : {});
-  file = join(mkdtempSync(join(tmpdir(), 'moviefinder-sync-')), 'moviefinder.db');
+  file = join(temporaryFolder(), 'moviefinder.db');
   later = 0;
   seen = [];
   log = [];

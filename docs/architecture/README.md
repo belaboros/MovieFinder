@@ -2,14 +2,15 @@
 
 MovieFinder is a desktop application for the Mac. It helps one user find the next movie or series to watch.
 
-**Status:** version 0.1.0 is an empty application with its five views. The parts marked "planned" are designed but not built. The [MVP design](../superpowers/specs/2026-12-29-moviefinder-mvp-design.md) describes them.
+**Status:** version 0.2.0 downloads the real catalogue and shows it as a plain list. The parts marked "planned" are designed but not built. The [MVP design](../superpowers/specs/2026-12-29-moviefinder-mvp-design.md) describes them.
 
 ## The main ideas
 
 1. **Work locally.** The application keeps its data on the Mac, so browsing never waits for the network.
 2. **One way to do each thing.** A click and a direct call by Claude lead to the same action. A test through either way therefore tests the same code.
 3. **Small modules with strict borders.** Each module has one job, and a check on every pull request stops unwanted dependencies.
-4. **Trust nothing from outside.** Every message from the window is checked before it is used.
+4. **Trust nothing from outside.** Every message from the window and every answer of a service is checked before it is used.
+5. **Never show half of a change.** What a download reads is kept aside, and becomes visible in one step.
 
 ## Context
 
@@ -19,10 +20,10 @@ MovieFinder is a desktop application for the Mac. It helps one user find the nex
 |---|---|---|
 | Bela | The only user | Now |
 | Claude | Tests the application by direct calls, in test builds only | Now |
-| MovieFinder | The Electron application | Now, with empty views |
-| macOS Keychain | Will keep the keys of the data services | Planned, slice 2 |
-| Streaming Availability | Will say which titles Apple TV offers in the user's country | Planned, slice 2 |
-| MDBList | Will supply the five scores and the keywords | Planned, slice 2 |
+| MovieFinder | The Electron application | Now |
+| macOS Keychain | Keeps the keys of the data services | Now |
+| Streaming Availability | Says which titles Apple TV offers in the user's country | Now |
+| MDBList | Supplies the five scores, and the keywords for the styles | Now |
 | Google Drive | Will keep a lasting copy of the user's own data | Planned, slice 4 |
 
 ## The other pages
@@ -30,7 +31,7 @@ MovieFinder is a desktop application for the Mac. It helps one user find the nex
 | Page | Question it answers |
 |---|---|
 | [Components](components.md) | Which modules are there, and who may use whom? |
-| [Runtime](runtime.md) | What happens when the user clicks? |
+| [Runtime](runtime.md) | What happens at a click, a download and a refresh? |
 | [Decisions](decisions.md) | Why these languages, libraries and services? |
 | [Quality](quality.md) | How does the code stay easy to change? |
 | [Metrics](metrics.md) | What are the numbers today? |

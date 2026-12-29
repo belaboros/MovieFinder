@@ -1,16 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { createKeychain } from '../../src/secrets/keychain.ts';
+import { temporaryFolder } from '../support/temp-folder.ts';
 
 const security = (...args: string[]) => execFileSync('/usr/bin/security', args, { encoding: 'utf8' });
 
 test('Security: keys survive in a real Keychain', async () => {
   test.skip(process.platform !== 'darwin', 'Only a Mac has a Keychain');
   // A keychain of its own, so that the user's keys stay untouched.
-  const keychain = join(mkdtempSync(join(tmpdir(), 'moviefinder-keychain-')), 'test.keychain-db');
+  const keychain = join(temporaryFolder(), 'test.keychain-db');
   security('create-keychain', '-p', 'test', keychain);
   try {
     security('unlock-keychain', '-p', 'test', keychain);

@@ -1,11 +1,10 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { _electron, type ElectronApplication, type Page } from '@playwright/test';
 import { openStore } from '../../src/store/database.ts';
 import type { SyncState } from '../../src/domain/services.ts';
 import type { Title } from '../../src/domain/title.ts';
 import type { StandIn } from '../stand-in/server.ts';
+import { temporaryFolder } from '../support/temp-folder.ts';
 
 export const APP_ROOT = resolve(import.meta.dirname, '../..');
 
@@ -15,7 +14,7 @@ export interface Launched {
   userData: string;
 }
 
-export const newUserData = () => mkdtempSync(join(tmpdir(), 'moviefinder-'));
+export const newUserData = temporaryFolder;
 
 /** Chromium's own sandbox does not work as root on Linux. On a Mac it stays on. */
 export const extraArgs = process.platform === 'linux' ? ['--no-sandbox'] : [];

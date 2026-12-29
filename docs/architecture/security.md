@@ -9,9 +9,16 @@
 | The released application is started as a plain Node program, debugged or changed | Electron's settings for this are switched off, and it loads only its original packaged code | Release check |
 | Developer tools open by accident | The menu does not offer them | Acceptance test |
 | A library has a known weakness | `npm audit`, Dependabot and CodeQL | GitHub |
-| A key ends up in the public repository | No key is needed yet. Later, keys stay in the macOS Keychain | Review |
+| A key ends up in the public repository | Keys stay in the macOS Keychain. Tests use invented keys and stand-in services | Review, and secret scanning once it is on |
+| A key is shown or logged | Errors never contain an address or a key. No answer to the window contains a key | Unit and acceptance tests |
+| Another program reads a key from the list of running programs | Keys go to the `security` tool through its input, not on its command line | Unit test |
+| A test uses the real services or keys | Test builds and the start check use an address that leads nowhere, unless a test gives another one. Release builds ignore such settings | Acceptance test |
+| A service sends harmful or odd data | Every title is checked. Links are kept only when they lead to the expected site | Unit tests |
+| The window opens a harmful page | It can only name one of three known pages. The main process holds the addresses | Unit test |
 
 ## Known limits
 
+- Other programs of the same user can also read the keys through the `security` tool. The design accepts this, because Electron's stricter storage needs a signed application.
+- MDBList takes its key only as part of the address. The connection is encrypted, and the address is never logged.
 - The application is not signed by Apple, so macOS warns at the first start. The owner accepted this because there is only one user (DEV-12).
 - There are no automatic updates. A new version has to be downloaded.
