@@ -84,6 +84,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | STORE-3 | The movie data and the personal preferences are uploaded to the cloud storage. *Decided 29 December 2026.* |
 | STORE-4 | Before the application exits, it asks the user whether to upload. *Decided 29 December 2026.* |
 | STORE-5 | The user can start "upload movie data" at any time. *Decided 29 December 2026.* |
+| STORE-6 | The user connects Google Drive by signing in to Google in the application. The application confirms each upload. The owner first creates a free, private Google project once. *Decided 29 December 2026.* |
 | RUN-1 | The application prevents the same user from running it in multiple instances. *Decided 29 December 2026.* |
 | RUN-2 | The application runs locally on the user's computer. *Decided 29 December 2026.* |
 | RUN-3 | The application is fast and responsive when it works with the locally downloaded data. Refresh and upload may be slower. *Decided 29 December 2026.* |
@@ -111,7 +112,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | DEV-12 | Releases are not signed by Apple for now, because the owner is the only user. |
 | DEV-13 | The UI library is selected in an architecture decision record (ADR). It compares the alternatives on how well they support fully automated testing by Claude and on user-friendliness. It includes the latest UI frameworks that agents can call directly. |
 | DEV-14 | The end-to-end user acceptance tests click through the screen with Playwright, and their result decides whether a change passes. Agents can also call the application directly, to prepare tests and check the results. |
-| DEV-15 | The UI is built with Electron and React. The reasons and the discarded alternatives are in [ADR 0001](https://github.com/belaboros/MovieFinder/pull/2). |
+| DEV-15 | The UI is built with Electron and React. The reasons and the discarded alternatives are in [ADR 0001](adr/0001-ui-library.md). |
 
 Superpowers is a set of skills for coding agents. It first works out a written design with the owner and waits for approval. It then writes a plan of small tasks, and builds each one test-first with code reviews.
 
@@ -276,7 +277,7 @@ At an estimated 5–10 KB of text per title, the MVP with Apple's store is about
 
 Checked on 29 December 2026 from public documentation.
 
-- **The reasons for Electron and React (DEV-15) are in [ADR 0001](https://github.com/belaboros/MovieFinder/pull/2)**, in pull request 2.
+- **The reasons for Electron and React (DEV-15) are in [ADR 0001](adr/0001-ui-library.md)**.
 - **Tests on GitHub cost nothing.** GitHub's standard Mac machines are [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 - **Diagrams may change more than expected.** Diagram Design's own documentation says that the same request can produce a different layout each time, and suggests Mermaid for documentation that changes often. Redrawing only the diagrams affected by a pull request limits this.
 - **Security fixes need the right access.** The Claude GitHub App [can read Dependabot alerts](https://code.claude.com/docs/en/github-actions.md), but its listed permissions do not name code scanning alerts, so this needs a check during setup.
