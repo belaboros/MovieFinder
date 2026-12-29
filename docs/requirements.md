@@ -4,11 +4,13 @@ Last updated: 29 December 2026
 
 MovieFinder is a desktop application that helps its user find the next movie or series to watch.
 
-This document has five parts, and an item moves from one to another only when its status changes:
+The [MVP design](superpowers/specs/2026-12-29-moviefinder-mvp-design.md), approved by the owner on 29 December 2026, describes how these requirements are met in detail.
+
+This document has five parts:
 
 - [Agreed requirements](#1-agreed-requirements) were stated or decided by the project owner.
-- [Proposals](#2-proposals-not-yet-agreed) are suggestions that the owner has not confirmed. Do not treat them as requirements.
-- [Data source comparison](#3-data-source-comparison) supports the main open choice.
+- [Accepted proposals](#2-accepted-proposals) were suggested to the owner, who accepted them by approving the MVP design.
+- [Data source comparison](#3-data-source-comparison) gives the reasons for the chosen data sources.
 - [Development notes](#4-development-notes) list points to handle when development is set up.
 - [Open questions](#5-open-questions) need an answer from the owner.
 
@@ -28,7 +30,7 @@ This document has five parts, and an item moves from one to another only when it
 | Refresh | On first run, at start after asking, and on request (DATA-6 to DATA-8) |
 | Upload | At exit after asking, and on request (STORE-4, STORE-5) |
 
-The owner asked for "all the ratings proposed by you and me". This is read as the five scores above. Trakt and Letterboxd were discussed but advised against, so they are left out.
+The owner asked for "all the ratings proposed by you and me". This is read as the five scores above. Trakt and Letterboxd were discussed but advised against, and the approved MVP design leaves them out.
 
 ### Preferences
 
@@ -62,7 +64,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | BROWSE-1 | The user can browse the titles interactively, and set or change filters while browsing. |
 | BROWSE-2 | The user can filter by movies or series, by genre, and by style or sub-genre. |
 | BROWSE-3 | The user can sort by aggregated score, ascending or descending. |
-| BROWSE-4 | The user can use the year of publication when browsing. |
+| BROWSE-4 | The user can filter by year of publication, and sort by it. |
 | BROWSE-5 | A filter shows or hides titles to rent or buy. *Decided 29 December 2026.* |
 
 ### The user's own data
@@ -81,10 +83,11 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 |---|---|
 | STORE-1 | Data is kept in durable cloud storage, which is Google Drive. *Decided 29 December 2026.* |
 | STORE-2 | The cloud data is synchronized to the local disk, and the application works with that local copy. *Decided 29 December 2026.* |
-| STORE-3 | The movie data and the personal preferences are uploaded to the cloud storage. *Decided 29 December 2026.* |
+| STORE-3 | The movie data and the personal preferences are uploaded to the cloud storage. Scores and styles are not uploaded, because MDBList allows only local caching for 7 days. After a restore they are downloaded again. *Decided 29 December 2026.* |
 | STORE-4 | Before the application exits, it asks the user whether to upload. *Decided 29 December 2026.* |
 | STORE-5 | The user can start "upload movie data" at any time. *Decided 29 December 2026.* |
-| RUN-1 | The application prevents the same user from running it in multiple instances. *Decided 29 December 2026.* |
+| STORE-6 | The user connects Google Drive by signing in to Google in the application. The application confirms each upload. The owner first creates a free, private Google project once. *Decided 29 December 2026.* |
+| RUN-1 | The application prevents the same user from running it in multiple instances, on one computer or on several. *Decided 29 December 2026.* |
 | RUN-2 | The application runs locally on the user's computer. *Decided 29 December 2026.* |
 | RUN-3 | The application is fast and responsive when it works with the locally downloaded data. Refresh and upload may be slower. *Decided 29 December 2026.* |
 | RUN-4 | The user interface is user-friendly. *Stated 29 December 2026.* |
@@ -111,7 +114,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | DEV-12 | Releases are not signed by Apple for now, because the owner is the only user. |
 | DEV-13 | The UI library is selected in an architecture decision record (ADR). It compares the alternatives on how well they support fully automated testing by Claude and on user-friendliness. It includes the latest UI frameworks that agents can call directly. |
 | DEV-14 | The end-to-end user acceptance tests click through the screen with Playwright, and their result decides whether a change passes. Agents can also call the application directly, to prepare tests and check the results. |
-| DEV-15 | The UI is built with Electron and React. The reasons and the discarded alternatives are in [ADR 0001](https://github.com/belaboros/MovieFinder/pull/2). |
+| DEV-15 | The UI is built with Electron and React. The reasons and the discarded alternatives are in [ADR 0001](adr/0001-ui-library.md). |
 
 Superpowers is a set of skills for coding agents. It first works out a written design with the owner and waits for approval. It then writes a plan of small tasks, and builds each one test-first with code reviews.
 
@@ -134,7 +137,9 @@ Superpowers is a set of skills for coding agents. It first works out a written d
 
 Diagram Design is also an agent skill. An agent such as Claude draws each diagram as an HTML file with an embedded SVG image, so a script alone cannot draw one.
 
-## 2. Proposals, not yet agreed
+## 2. Accepted proposals
+
+The owner accepted these on 29 December 2026 by approving the [MVP design](superpowers/specs/2026-12-29-moviefinder-mvp-design.md), which changed P-14 and P-27. They keep their IDs because the design refers to them.
 
 IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5, P-26 by DEV-13, P-28 by DEV-11, and P-37 by DEV-12.
 
@@ -162,7 +167,7 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 
 | ID | Proposal | Reason |
 |---|---|---|
-| P-14 | Keep the TMDB and Metacritic scores off until the user selects them. | More scores make an AND filter stricter. |
+| P-14 | Switch on all five scores at the start. The user can switch each one off. | The accepted prototype works this way. The earlier proposal had TMDB and Metacritic off. |
 | P-6 | Treat a missing score as "unknown", not as a failed condition. | With AND, one missing score would otherwise hide a good title. |
 | P-7 | Calculate the aggregated score by converting each selected score to 0–100 and averaging them. | The sources use different scales. |
 
@@ -185,7 +190,7 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 
 | ID | Proposal | Reason |
 |---|---|---|
-| P-27 | Run the automated tests against recorded sample data, not the live data sources. | Tests stay repeatable and do not use up the monthly request limits. |
+| P-27 | Run the automated tests against invented data in the same format as the data sources, not against the live sources. | Tests stay repeatable and use no requests. The repository is public, so real responses are not stored in it. |
 | P-29 | On every pull request, GitHub runs the tests and quality checks and checks that the architecture documentation is up to date. Merging is blocked when any of them fails. | This makes DEV-10 and DEV-11 hold without relying on anyone's memory. |
 | P-30 | Export the diagrams as SVG with system fonts, and show them in Markdown pages. | GitHub does not display HTML files as pages, and the default style loads fonts from Google. |
 | P-31 | Reject code when a function has a cyclomatic complexity above 10 or a cognitive complexity above 15, when modules depend on each other in a circle, or when a stable module depends on a less stable one. | These are common starting limits and can be tuned later. |
@@ -236,7 +241,7 @@ The Streaming Availability API also returns genres, release years, and IMDb and 
 
 ### What the recommendation means for the design
 
-- **Scores are simplest to renew in full.** MDBList's 7-day cache limit means that saved scores have to be renewed weekly or removed, and this applies to the cloud copy too. A full renewal is small, so it can run with every refresh. MDBList also has a [list of recently updated titles](https://api.mdblist.com/docs/), but does not say whether a changed score counts as an update.
+- **Scores are simplest to renew in full.** MDBList's 7-day cache limit means that saved scores have to be renewed weekly or removed. They are not uploaded to Google Drive (STORE-3). A full renewal is small, so it can run with every refresh. MDBList also has a [list of recently updated titles](https://api.mdblist.com/docs/), but does not say whether a changed score counts as an update.
 - **The MVP has about 10,800 titles in the Dutch example.** That is about 343 subscription titles plus about 10,500 in Apple's store (see [How much data to expect](#how-much-data-to-expect)).
 - **The catalogue source covers titles to rent or buy.** The Streaming Availability API can list them separately from subscription titles, for example as `apple.rent` and `apple.buy` ([specification](https://github.com/movieofthenight/streaming-availability-api/blob/main/openapi.yaml)). How complete its Dutch Apple data is has not been tested.
 - **One full catalogue download fits the free plan, but two in a month do not.** At 20 titles per request, it needs about 540 of the 1,000 monthly requests. A second full download in the same month, for example after changing the country, would exceed the limit. Refreshes use the same allowance, at 25 changes per request, and the number of changes per month is not known.
@@ -265,28 +270,17 @@ At an estimated 5–10 KB of text per title, the MVP with Apple's store is about
 
 ### Still to verify
 
-- Coverage and accuracy for the user's own country and services, using real requests, especially for titles to rent or buy.
-- How many catalogue changes a normal month brings, and whether price changes count as updates.
-- The full terms of the Streaming Availability API and TMDB, which could not be read automatically.
-- With a real MDBList request: that a batch counts as one request, that it returns all five scores, and how many titles, especially series, have a Popcornmeter score.
-- Whether keywords from MDBList or TMDB are good enough for styles such as "slow-burning".
-- Whether a source supplies direct Rotten Tomatoes links (DATA-4).
+The [MVP design](superpowers/specs/2026-12-29-moviefinder-mvp-design.md#12-checks-against-the-real-services) lists the checks to run with real requests, such as coverage in the user's country and whether keywords are good enough for the styles, and what happens if one fails.
 
 ## 4. Development notes
 
 Checked on 29 December 2026 from public documentation.
 
-- **The reasons for Electron and React (DEV-15) are in [ADR 0001](https://github.com/belaboros/MovieFinder/pull/2)**, in pull request 2.
+- **The reasons for Electron and React (DEV-15) are in [ADR 0001](adr/0001-ui-library.md)**.
 - **Tests on GitHub cost nothing.** GitHub's standard Mac machines are [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 - **Diagrams may change more than expected.** Diagram Design's own documentation says that the same request can produce a different layout each time, and suggests Mermaid for documentation that changes often. Redrawing only the diagrams affected by a pull request limits this.
 - **Security fixes need the right access.** The Claude GitHub App [can read Dependabot alerts](https://code.claude.com/docs/en/github-actions.md), but its listed permissions do not name code scanning alerts, so this needs a check during setup.
 
 ## 5. Open questions
 
-1. Is the recommended pair of data sources acceptable? The MVP should fit both free plans, with one full catalogue download a month.
-2. Are Trakt and Letterboxd correctly left out of the MVP scores?
-3. Does RUN-1 cover different computers as well as one computer? P-11 to P-13 assume that it does.
-4. Will the application later be shared or sold? The owner is the only user right now, but several sources restrict commercial use.
-5. Should the year of publication (BROWSE-4) be a filter, a sort order, or both?
-6. Which of the other proposals in section 2 are accepted?
-7. Are the quality limits in P-31 acceptable as a start?
+1. Will the application later be shared or sold? The owner is the only user right now, but several sources restrict commercial use.
