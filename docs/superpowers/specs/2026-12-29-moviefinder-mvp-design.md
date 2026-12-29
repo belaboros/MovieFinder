@@ -1,6 +1,6 @@
 # MovieFinder MVP design
 
-- **Status:** Draft, waiting for Bela's approval. No application code is written before that.
+- **Status:** Approved by Bela on 29 December 2026.
 - **Date:** 29 December 2026
 - **Builds on:** [requirements](../../requirements.md), [ADR 0001](../../adr/0001-ui-library.md) and the [accepted prototype](https://claude.ai/code/artifact/1c8efa82-afd8-4fd6-b38f-af43ff753057)
 
@@ -246,7 +246,7 @@ The log stays on the Mac and never contains keys.
 
 Automated tests use **invented data in the same format as the services**. The repository is public, so real responses are not committed.
 
-**Checks on every pull request:** tests, types, lint, and these limits (P-31). Bela has not confirmed them yet, so they are a starting point.
+**Checks on every pull request:** tests, types, lint, and these limits (P-31). Bela accepted them with this design as starting values.
 
 - Cyclomatic complexity at most 10 per function, and cognitive complexity at most 15.
 - No circular dependencies, and no module that depends on a less stable one, measured between the modules in section 3.
