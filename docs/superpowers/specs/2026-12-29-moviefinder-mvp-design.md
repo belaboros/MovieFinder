@@ -136,7 +136,7 @@ The app offers to download the catalogue for the new country and warns that this
 
 ### Styles
 
-The nine styles of the prototype are kept in one file that lists the matching keywords for each style. The real-data check in section 12 shows whether this works. If fewer than half of the titles get at least one style, Bela decides what to do before the filter is built.
+The nine styles of the prototype are kept in one file that lists the matching keywords for each style. The real-data check in section 12 shows whether this works. If fewer than half of the titles get at least one style, Bela decides what to do before the filter is built. *Decided 29 December 2026: only 24% did, and Bela keeps the filter, with wider word lists.*
 
 ### Posters
 
@@ -289,7 +289,7 @@ This is a small throwaway script on Bela's Mac. It reads the keys from the Keych
 | Titles | 11,075: 336 included, 10,739 to rent or buy. All have a poster and a TMDB id, and all could be read |
 | Time and requests | 3.5 minutes, with 591 catalogue and 60 MDBList requests |
 | Titles with a score | IMDb 99%, TMDB 98%, Popcornmeter 76%, Tomatometer 64%, Metacritic 54%. 22 titles have none |
-| Titles with a style | 24%. The fewest are "slow-burning", with 29. The word lists were widened afterwards, and the next refresh shows the effect. Below half, so Bela decides (section 5) |
+| Titles with a style | 24%. The fewest are "slow-burning", with 29. The word lists were widened afterwards, and the next refresh shows the effect. Below half, but Bela keeps the filter (section 5) |
 | Titles read more than once | 700 of the 11,775 titles that were read. Some are in both lists, but at least 364 have an unknown cause. In a check with 5 more requests, all 60 popular titles that were tried were in the list |
 
 ## 13. Slices
