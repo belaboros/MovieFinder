@@ -3,9 +3,8 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import sonarjs from 'eslint-plugin-sonarjs';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
-
-/** Quality limits. quality/metrics.ts reads them too, so the gate and the report agree. */
-export const LIMITS = { cyclomatic: 10, cognitive: 15 };
+// quality/metrics.ts reads the same file, so the gate and the report agree.
+import LIMITS from './quality/limits.json' with { type: 'json' };
 
 export default tseslint.config(
   { ignores: ['out/', 'dist/', 'node_modules/', 'quality/fixtures/', 'playwright-report/', 'test-results/', '.superpowers/', 'docs/'] },

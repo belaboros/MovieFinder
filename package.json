@@ -20,7 +20,9 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:acceptance": "playwright test",
-    "postinstall": "install-electron"
+    "postinstall": "install-electron",
+    "quality": "tsx quality/metrics.ts",
+    "metrics:write": "tsx quality/metrics.ts --write"
   },
   "dependencies": {
     "@fontsource/roboto": "6.0.1",
