@@ -4,7 +4,7 @@ Electron runs an application as two kinds of process. The **window** shows the s
 
 ![Modules of MovieFinder](diagrams/components.svg)
 
-An arrow points from a module to the module that it uses. `ui` and `test-server` also use `domain` directly. Those arrows are left out to keep the diagram readable.
+An arrow points from a module to the module that it uses. Some arrows are left out to keep the diagram readable: `ui`, `test-server`, `commands` and `sync` also use `domain`, and `test-server` also uses `bridge`.
 
 ## Component catalogue
 
@@ -12,20 +12,22 @@ Each module is a folder in `src/`. [`quality/modules.json`](../../quality/module
 
 | Module | Runs in | Responsibility |
 |---|---|---|
-| `domain` | Both | Types and pure rules, such as the list of views. It reads and writes nothing |
+| `domain` | Both | Types, pure rules, and the interfaces of the services below. It reads and writes nothing itself |
+| `catalogue` | Main process | Reads the Apple TV titles from Streaming Availability |
+| `scores` | Main process | Reads scores and keywords from MDBList |
+| `store` | Main process | Keeps the movie data in a local SQLite database |
+| `secrets` | Main process | Keeps the service keys in the macOS Keychain |
+| `sync` | Main process | Runs the first download and the refreshes, and continues them after a stop |
 | `commands` | Main process | One function per action on data. The registry checks the name and the input of every call |
 | `bridge` | Both | The names and types of the messages, and the script that offers them to the window |
 | `ui` | Window | The React screens, and the actions that change what is shown |
 | `test-server` | Main process | Lets Claude call the application directly through MCP. Left out of release builds |
 | `main` | Main process | Creates the other modules and connects them. Also the window, the single instance, start and exit |
 
-## Planned modules
+`sync` does not know `catalogue`, `scores` or `store`. It receives them from `main` and sees only the interfaces in `domain`. A data source can therefore be replaced without a change in `sync`.
+
+## Planned module
 
 | Module | Responsibility | Slice |
 |---|---|---|
-| `sync` | First download and refresh | 2 |
-| `catalogue` | Talks to Streaming Availability | 2 |
-| `scores` | Talks to MDBList | 2 |
-| `store` | Local SQLite database | 2 |
-| `secrets` | macOS Keychain | 2 |
 | `drive` | Google Drive | 4 |

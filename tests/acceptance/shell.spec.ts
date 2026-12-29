@@ -15,12 +15,15 @@ test.afterEach(async () => {
   await running.app.close().catch(() => undefined);
 });
 
+/** Empty until slice 3. Browse and Preferences have content. */
+const LISTS = ['watchlist', 'watched', 'blacklist'];
+
 test('RUN-4: the user can open each view', async () => {
   for (const view of VIEWS) {
     const button = running.window.getByRole('button', { name: view.label, exact: true });
     await button.click();
     await expect(running.window.getByRole('heading', { level: 1, name: view.heading })).toBeVisible();
-    await expect(running.window.getByText(view.emptyText)).toBeVisible();
+    if (LISTS.includes(view.id)) await expect(running.window.getByText(view.emptyText)).toBeVisible();
     await expect(button).toHaveAttribute('aria-current', 'page');
     await expect(running.window.locator('[aria-current="page"]')).toHaveCount(1);
   }

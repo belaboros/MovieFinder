@@ -1,0 +1,196 @@
+import { existsSync, renameSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import type { Store, SyncState } from '../domain/services.ts';
+import type { Title, TitleRow } from '../domain/title.ts';
+import { SCHEMA, VERSION } from './schema.ts';
+
+const SCORES_LIVE_FOR = 7 * 24 * 60 * 60 * 1000;
+const COLUMNS = 'id, kind, imdb_id, tmdb_id, name, year, overview, genres, poster, offer';
+
+const NOTHING_YET: SyncState = {
+  country: null,
+  job: null,
+  step: null,
+  phase: 0,
+  cursor: null,
+  jobStarted: null,
+  lastRefresh: null,
+  incomplete: false,
+  read: 0,
+  skipped: 0,
+  pages: 0,
+  phaseStart: { read: 0, skipped: 0 },
+  restarted: false,
+  listCountry: null,
+  newTitles: 0,
+  replace: false,
+  stopped: null,
+};
+
+const DAMAGED = [11, 26]; // SQLite's codes for "corrupt" and "not a database"
+
+function open(file: string): DatabaseSync {
+  const db = new DatabaseSync(file);
+  try {
+    const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
+    if (version > VERSION) throw new Error('This data was saved by a newer version of MovieFinder');
+    if (db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok') throw Object.assign(new Error(), { errcode: 11 });
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL');
+    if (version === 0) db.exec(`BEGIN; ${SCHEMA} COMMIT`);
+    return db;
+  } catch (error) {
+    db.close();
+    throw error;
+  }
+}
+
+function setAside(file: string, time: Date): void {
+  const target = file.replace(/\.db$/, `-damaged-${time.toISOString().replaceAll(':', '-')}.db`);
+  for (const end of ['', '-wal', '-shm']) if (existsSync(file + end)) renameSync(file + end, target + end);
+}
+
+function openOrStartAgain(file: string, now: () => Date): DatabaseSync {
+  try {
+    return open(file);
+  } catch (error) {
+    if (!DAMAGED.includes((error as { errcode?: number }).errcode ?? 0)) throw error;
+    setAside(file, now());
+    return open(file);
+  }
+}
+
+type Row = Record<string, string | number | null>;
+
+const toTitleRow = (row: Row): TitleRow => ({
+  id: String(row.id),
+  kind: row.kind as TitleRow['kind'],
+  imdbId: row.imdb_id as string | null,
+  tmdbId: row.tmdb_id as number | null,
+  name: String(row.name),
+  year: row.year as number | null,
+  overview: String(row.overview),
+  genres: JSON.parse(String(row.genres)),
+  poster: row.poster as string | null,
+  offer: row.offer as TitleRow['offer'],
+  scores: JSON.parse(String(row.scores ?? '{}')),
+  styles: JSON.parse(String(row.styles ?? '[]')),
+  isNew: row.is_new === 1,
+});
+
+/** The local copy of the movie data. A damaged file is set aside, never deleted. */
+export function openStore(file: string, now: () => Date): Store {
+  const db = openOrStartAgain(file, now);
+  const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
+
+  function inOneStep<T>(work: () => T): T {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = work();
+      db.exec('COMMIT');
+      return result;
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+  }
+
+  function state(): SyncState {
+    const row = db.prepare('SELECT value FROM state WHERE id = 1').get();
+    return { ...NOTHING_YET, ...(row ? JSON.parse(String(row.value)) : {}) };
+  }
+  function saveState(change: Partial<SyncState>): void {
+    db.prepare('INSERT OR REPLACE INTO state VALUES (1, ?)').run(JSON.stringify({ ...state(), ...change }));
+  }
+
+  const insert = db.prepare(`INSERT OR REPLACE INTO staging (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+  const stage = (t: Title) =>
+    insert.run(t.id, t.kind, t.imdbId, t.tmdbId, t.name, t.year, t.overview, JSON.stringify(t.genres), t.poster, t.offer);
+
+  const IS_ADDED = `s.offer <> 'gone' AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.id = s.id AND t.offer <> 'gone')`;
+
+  return {
+    state,
+    saveState,
+    savePage: (titles, change, unreadable = []) =>
+      inOneStep(() => {
+        titles.forEach(stage);
+        const note = db.prepare('INSERT OR IGNORE INTO unreadable VALUES (?)');
+        for (const id of unreadable) note.run(id);
+        saveState(change);
+      }),
+    publish: (mode, { markNew, state: change = {} }) =>
+      inOneStep(() => {
+        const added = db.prepare(`SELECT id FROM staging s WHERE ${IS_ADDED}`).all();
+        db.exec('UPDATE titles SET is_new = 0 WHERE is_new = 1');
+        if (mode === 'replace') {
+          db.exec(`UPDATE titles SET offer = 'gone'
+            WHERE id NOT IN (SELECT id FROM staging) AND id NOT IN (SELECT id FROM unreadable)`);
+        }
+        db.prepare(
+          `INSERT INTO titles (${COLUMNS}, first_seen)
+           SELECT ${COLUMNS}, ? FROM staging WHERE offer <> 'gone' OR id IN (SELECT id FROM titles)
+           ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, imdb_id = excluded.imdb_id, tmdb_id = excluded.tmdb_id,
+             name = excluded.name, year = excluded.year, overview = excluded.overview, genres = excluded.genres,
+             poster = excluded.poster, offer = excluded.offer`,
+        ).run(now().toISOString());
+        const mark = db.prepare('UPDATE titles SET is_new = 1 WHERE id = ?');
+        if (markNew) for (const row of added) mark.run(String(row.id));
+        db.exec('DELETE FROM staging; DELETE FROM unreadable');
+        saveState(change);
+        return { added: added.length };
+      }),
+    startJob: (change) =>
+      inOneStep(() => {
+        db.exec('DELETE FROM staging; DELETE FROM unreadable; DELETE FROM keywords');
+        saveState(change);
+      }),
+    counts() {
+      const row = db
+        .prepare("SELECT (SELECT count(*) FROM staging) AS staging, (SELECT count(*) FROM titles WHERE offer <> 'gone') AS titles")
+        .get();
+      return { staging: Number(row?.staging), titles: Number(row?.titles) };
+    },
+    tmdbIds: (kind, from) =>
+      db
+        .prepare(`SELECT DISTINCT tmdb_id FROM ${from} WHERE kind = ? AND tmdb_id IS NOT NULL AND offer <> 'gone' ORDER BY tmdb_id`)
+        .all(kind)
+        .map((row) => Number(row.tmdb_id)),
+    saveScores: (list) =>
+      inOneStep(() => {
+        const save = db.prepare('INSERT OR REPLACE INTO scores VALUES (?, ?, ?, ?, ?, ?)');
+        const time = now().toISOString();
+        for (const s of list) {
+          save.run(s.kind, s.tmdbId, JSON.stringify(s.scores), JSON.stringify(s.styles), s.rottenTomatoes, time);
+        }
+      }),
+    removeExpiredScores() {
+      const oldest = new Date(now().getTime() - SCORES_LIVE_FOR).toISOString();
+      return Number(db.prepare('DELETE FROM scores WHERE fetched_at < ?').run(oldest).changes);
+    },
+    hasScores: () => db.prepare('SELECT 1 FROM scores LIMIT 1').get() !== undefined,
+    rows: () =>
+      db
+        .prepare(
+          `SELECT t.*, s.scores, s.styles FROM titles t
+           LEFT JOIN scores s ON s.kind = t.kind AND s.tmdb_id = t.tmdb_id WHERE t.offer <> 'gone'`,
+        )
+        .all()
+        .map((row) => toTitleRow(row as Row))
+        .sort((a, b) => byName.compare(a.name, b.name)),
+    countRequest(service) {
+      const month = now().toISOString().slice(0, 7);
+      db.prepare('INSERT INTO requests VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET count = count + 1').run(service, month);
+    },
+    requestsThisMonth(service) {
+      const month = now().toISOString().slice(0, 7);
+      const row = db.prepare('SELECT count FROM requests WHERE service = ? AND month = ?').get(service, month);
+      return Number(row?.count ?? 0);
+    },
+    saveKeywordCounts: (counts) =>
+      inOneStep(() => {
+        const save = db.prepare('INSERT INTO keywords VALUES (?, ?) ON CONFLICT DO UPDATE SET count = count + excluded.count');
+        for (const [keyword, count] of Object.entries(counts)) save.run(keyword, count);
+      }),
+    close: () => db.close(),
+  };
+}

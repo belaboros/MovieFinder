@@ -2,8 +2,8 @@
 
 | Requirement | How it is addressed | Status |
 |---|---|---|
-| Fast browsing with local data (RUN-3) | The window will keep a compact list of all titles in memory, and will draw only the visible rows. A [trial with 11,000 titles](../adr/0001-ui-library.md#what-we-tried) took about 1 ms per filter | Planned, slice 3 |
-| Browsing during a refresh (RUN-3) | Downloads will run in the main process, outside the window | Planned, slice 2 |
+| Fast browsing with local data (RUN-3) | The window keeps a list of all titles in memory, without their long texts, and draws only the visible rows. An acceptance test checks this with 11,000 titles. Filters come in slice 3. A [trial](../adr/0001-ui-library.md#what-we-tried) took about 1 ms per filter | Now, except filters |
+| Browsing during a refresh (RUN-3) | Downloads run in the main process, outside the window. New titles are published in one step | Now |
 | Quick start | Pages, styles and fonts are packaged with the application, so nothing is downloaded at the start | Now |
 
 ## Targets

@@ -2,7 +2,7 @@
 
 A Mac application that helps you find the next movie or series to watch.
 
-**Status:** version 0.1.0 is an empty application with its views. Movie data comes in the next version.
+**Status:** version 0.2.0 downloads the Apple TV titles of your country with their scores, and shows them as a plain list. Filters and your own lists come next.
 
 - [Download the latest release](https://github.com/belaboros/MovieFinder/releases/latest) and see [how to install it](docs/first-start.md)
 - [Requirements](docs/requirements.md)
@@ -10,7 +10,7 @@ A Mac application that helps you find the next movie or series to watch.
 
 ## Development
 
-You need Node.js 22.12 or later.
+You need Node.js 24 or later.
 
 | Command | What it does |
 |---|---|
@@ -32,4 +32,4 @@ npm run build:test
 MOVIEFINDER_TEST_TOKEN=choose-one MOVIEFINDER_TEST_PORT=8765 npm start -- --skipBuild
 ```
 
-The test build then offers an MCP server at `http://127.0.0.1:8765/mcp`, with the token as bearer token.
+The test build then offers an MCP server at `http://127.0.0.1:8765/mcp`, with the token as bearer token. It never reaches the real data services or your Keychain. The variables in `tests/acceptance/launch.ts` connect it to the stand-in services.

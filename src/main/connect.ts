@@ -1,0 +1,91 @@
+import { join } from 'node:path';
+import { createCatalogue } from '../catalogue/client.ts';
+import { movieDataCommands } from '../commands/movie-data.ts';
+import { pageCommands } from '../commands/pages.ts';
+import type { AnyCommand } from '../commands/registry.ts';
+import { serviceCommands } from '../commands/services.ts';
+import { ServiceError, type ServiceId } from '../domain/request.ts';
+import type { Secrets, Sync } from '../domain/services.ts';
+import type { SyncStatus } from '../domain/sync-status.ts';
+import { createScores } from '../scores/client.ts';
+import { createKeychain } from '../secrets/keychain.ts';
+import { openStore } from '../store/database.ts';
+import { createSync } from '../sync/engine.ts';
+import { createLog } from './log.ts';
+
+/** Where the services are. Left out in normal use, so that the real ones are used. */
+export interface Addresses {
+  catalogueUrl?: string | undefined;
+  scoresUrl?: string | undefined;
+  securityTool?: string | undefined;
+}
+
+interface Options {
+  folder: string;
+  addresses: Addresses;
+  onStatus(status: SyncStatus): void;
+  openInBrowser(address: string): Promise<void>;
+}
+
+/** Asks the Keychain once per key, not once per request. */
+function remembering(secrets: Secrets): Secrets {
+  const known = new Map<ServiceId, string>();
+  return {
+    async read(service) {
+      const key = known.get(service) ?? (await secrets.read(service));
+      if (key !== null) known.set(service, key);
+      return key;
+    },
+    async save(service, key) {
+      await secrets.save(service, key);
+      known.set(service, key);
+    },
+  };
+}
+
+export function connect({ folder, addresses, onStatus, openInBrowser }: Options): { commands: AnyCommand[]; sync: Sync } {
+  const now = () => new Date();
+  const store = openStore(join(folder, 'moviefinder.db'), now);
+  const log = createLog(join(folder, 'moviefinder.log'));
+  const secrets = remembering(createKeychain({ tool: addresses.securityTool }));
+
+  function clients(keyOf: (service: ServiceId) => Promise<string>) {
+    const shared = { fetch, wait: (ms: number) => new Promise<void>((done) => setTimeout(done, ms)) };
+    const catalogue = createCatalogue({
+      ...shared,
+      key: () => keyOf('catalogue'),
+      onRequest: () => store.countRequest('catalogue'),
+      baseUrl: addresses.catalogueUrl,
+    });
+    const scores = createScores({
+      ...shared,
+      key: () => keyOf('scores'),
+      onRequest: () => store.countRequest('scores'),
+      onKeywords: (counts) => store.saveKeywordCounts(counts),
+      onProblem: log,
+      baseUrl: addresses.scoresUrl,
+    });
+    return { catalogue, scores };
+  }
+
+  async function savedKey(service: ServiceId): Promise<string> {
+    const key = await secrets.read(service).catch((error: Error) => {
+      throw new ServiceError(service, 'keychain', error.message);
+    });
+    if (key === null) throw new ServiceError(service, 'keychain', 'there is no key');
+    return key;
+  }
+
+  const services = clients(savedKey);
+  const sync = createSync({ ...services, store, now, onStatus, log });
+  const commands = [
+    ...serviceCommands({
+      secrets,
+      checkKey: (service, key) => clients(async () => key)[service].checkKey(),
+      countries: () => services.catalogue.countries(),
+    }),
+    ...movieDataCommands({ sync, rows: () => store.rows() }),
+    ...pageCommands(openInBrowser),
+  ];
+  return { commands, sync };
+}

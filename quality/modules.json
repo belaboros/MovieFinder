@@ -1,10 +1,30 @@
 {
   "domain": {
     "mayUse": [],
-    "purpose": "Types and pure rules that both sides share, such as the list of views"
+    "purpose": "Types, pure rules and the interfaces of the services. It reads and writes nothing itself"
+  },
+  "catalogue": {
+    "mayUse": ["domain"],
+    "purpose": "Reads the Apple TV titles from the Streaming Availability service"
+  },
+  "scores": {
+    "mayUse": ["domain"],
+    "purpose": "Reads scores and keywords from MDBList"
+  },
+  "store": {
+    "mayUse": ["domain"],
+    "purpose": "Keeps the movie data in the local SQLite database"
+  },
+  "secrets": {
+    "mayUse": ["domain"],
+    "purpose": "Keeps the keys of the services in the macOS Keychain"
+  },
+  "sync": {
+    "mayUse": ["domain"],
+    "purpose": "Runs the first download and the refreshes, and continues them after a stop"
   },
   "commands": {
-    "mayUse": ["domain"],
+    "mayUse": ["domain", "sync"],
     "purpose": "One function per action on data, with a check of every input"
   },
   "bridge": {
@@ -20,7 +40,7 @@
     "purpose": "MCP server that lets Claude call the app directly, in test builds only"
   },
   "main": {
-    "mayUse": ["domain", "commands", "bridge", "test-server"],
+    "mayUse": ["domain", "catalogue", "scores", "store", "secrets", "sync", "commands", "bridge", "test-server"],
     "purpose": "Creates the modules and connects them. Also the window, single instance, start and exit"
   }
 }

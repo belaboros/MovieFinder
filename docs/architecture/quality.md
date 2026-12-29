@@ -29,7 +29,7 @@ The check also refuses what it cannot see: files outside a module folder, other 
 
 | Level | Tool | Proves |
 |---|---|---|
-| Unit | Vitest | The rules and each module |
+| Unit | Vitest | The rules and each module. The service modules run against a stand-in server with invented data |
 | Acceptance | Playwright, on a Mac | Each requirement, through the real window. These decide |
 | Release check | A script | The packaged application starts, and its protections are on |
 

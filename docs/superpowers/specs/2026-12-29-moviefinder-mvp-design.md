@@ -278,9 +278,19 @@ This is a small throwaway script on Bela's Mac. It reads the keys from the Keych
 | Apple titles, with rent and buy | Yes. All 180 have IMDb and TMDB ids and a poster |
 | Changes in 31 days | "Updated": about 44,500 by extrapolation, so it is not usable. "New" and "removed": about 314 and 1,322, or 66 requests |
 | MDBList batch | One request for 133 titles. Movies with a score: IMDb 100%, TMDB 98%, Tomatometer 82%, Popcornmeter and Metacritic 80%. Series: 96% or more |
-| Keywords | 128 of 133 movies and all 45 series have some, but many describe scenes. The share of titles with a style is measured in slice 2 |
-| Poster addresses | They are signed and expire. How soon is measured in slice 2 |
+| Keywords | 128 of 133 movies and all 45 series have some, but many describe scenes. See the first download below |
+| Poster addresses | They are signed and expire. The one that was checked is valid until June 2028 |
 | Rotten Tomatoes link | A link is supplied for 117 of 133 movies and all 45 series |
+
+**First real download on 29 December 2026,** with version 0.2.0 on Bela's Mac:
+
+| Measured | Result |
+|---|---|
+| Titles | 11,075: 336 included, 10,739 to rent or buy. All have a poster and a TMDB id, and all could be read |
+| Time and requests | 3.5 minutes, with 591 catalogue and 60 MDBList requests |
+| Titles with a score | IMDb 99%, TMDB 98%, Popcornmeter 76%, Tomatometer 64%, Metacritic 54%. 22 titles have none |
+| Titles with a style | 24%. The fewest are "slow-burning", with 29. The word lists were widened afterwards, and the next refresh shows the effect. Below half, so Bela decides (section 5) |
+| Titles read more than once | 700 of the 11,775 titles that were read. Some are in both lists, but at least 364 have an unknown cause. In a check with 5 more requests, all 60 popular titles that were tried were in the list |
 
 ## 13. Slices
 

@@ -11,6 +11,9 @@ updates:
       # typescript-eslint 8 accepts only versions below 6.1.
       - dependency-name: typescript
         update-types: [version-update:semver-major, version-update:semver-minor]
+      # Must match the Node.js version inside Electron.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:

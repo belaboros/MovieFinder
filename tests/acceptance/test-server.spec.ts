@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { request } from 'node:http';
-import { networkInterfaces, tmpdir } from 'node:os';
+import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { expect, test } from '@playwright/test';
 import { APP_ROOT, launchApp, type Launched } from './launch.ts';
+import { temporaryFolder } from '../support/temp-folder.ts';
 
 const TOKEN = 'token-for-tests-only';
 let running: Launched;
@@ -91,12 +92,12 @@ test('Security: the test server stays off without a token', async () => {
 });
 
 test('Security: a release build has no test server', () => {
-  const out = mkdtempSync(join(tmpdir(), 'moviefinder-release-'));
+  const out = temporaryFolder();
   execFileSync('npx', ['electron-vite', 'build', '--outDir', out], { cwd: APP_ROOT, stdio: 'ignore' });
   const files = readdirSync(out, { recursive: true, withFileTypes: true }).filter((entry) => /\.c?js$/.test(entry.name));
   expect(files.length).toBeGreaterThan(2);
   for (const file of files) {
     const text = readFileSync(join(file.parentPath, file.name), 'utf8');
-    expect(text, file.name).not.toMatch(/test-server|MOVIEFINDER_USER_DATA|MOVIEFINDER_TEST/);
+    expect(text, file.name).not.toMatch(/test-server|MOVIEFINDER_(USER_DATA|TEST|CATALOGUE_URL|SCORES_URL|SECURITY_TOOL)/);
   }
 });

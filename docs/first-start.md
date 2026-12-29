@@ -8,3 +8,14 @@ MovieFinder needs a Mac with Apple silicon (M1 or later).
 4. Click **Open Anyway** next to MovieFinder, and confirm with your password. The button is there for about an hour after step 2.
 
 You do this once for each version that you download. [Apple's page](https://support.apple.com/guide/mac-help/open-a-mac-app-from-an-unknown-developer-mh40616/mac) describes the same steps.
+
+## Get your two keys
+
+MovieFinder asks for two free keys at the first start. If they are already in your Keychain as `MovieFinder-StreamingAvailability` and `MovieFinder-MDBList`, it finds them. macOS may ask once whether to allow this. Choose **Always Allow**.
+
+| Service | Where to get the key |
+|---|---|
+| Streaming Availability | Create a free account at [movieofthenight.com](https://www.movieofthenight.com/about/api) |
+| MDBList | Sign in at [mdblist.com](https://mdblist.com/), open **Preferences** and look for the API key |
+
+The first download uses about 600 of the 1,000 free requests that Streaming Availability gives you each month. It continues by itself if you close MovieFinder in between.
