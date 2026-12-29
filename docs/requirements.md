@@ -4,12 +4,13 @@ Last updated: 29 December 2026
 
 MovieFinder is a desktop application that helps its user find the next movie or series to watch.
 
-This document has four parts, and an item moves from one to another only when its status changes:
+This document has five parts, and an item moves from one to another only when its status changes:
 
 - [Agreed requirements](#1-agreed-requirements) were stated or decided by the project owner.
 - [Proposals](#2-proposals-not-yet-agreed) are suggestions that the owner has not confirmed. Do not treat them as requirements.
 - [Data source comparison](#3-data-source-comparison) supports the main open choice.
-- [Open questions](#4-open-questions) need an answer from the owner.
+- [UI technology comparison](#4-ui-technology-comparison) supports the choice of a UI library.
+- [Open questions](#5-open-questions) need an answer from the owner.
 
 ## 1. Agreed requirements
 
@@ -89,6 +90,45 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | RUN-4 | The user interface is user-friendly. *Stated 29 December 2026.* |
 | RUN-5 | The MVP supports only Mac. *Decided 29 December 2026.* |
 
+### Development
+
+*All decided 29 December 2026.*
+
+| ID | Requirement |
+|---|---|
+| DEV-1 | The owner tests the prototype before specification-driven development starts. |
+| DEV-2 | Development is specification-driven and uses [Superpowers](https://github.com/obra/superpowers) by obra. |
+| DEV-3 | Claude can test the application automatically. |
+| DEV-4 | There are automated end-to-end user acceptance tests. |
+| DEV-5 | The UI library is chosen so that it supports this way of testing. |
+| DEV-6 | Claude can release a new version automatically. A release is a downloadable file, such as a `.zip` or `.dmg`, offered through the GitHub repository. |
+| DEV-7 | GitHub regularly runs security, vulnerability and similar checks automatically. |
+| DEV-8 | Claude automatically fixes what these checks find. |
+| DEV-9 | Maintainability and code quality metrics are calculated automatically, including cyclomatic complexity, cognitive complexity, efferent coupling and afferent coupling. |
+| DEV-10 | Generated code is rejected automatically if its quality metrics are not good enough. |
+| DEV-11 | A pre-commit hook generates the architecture documentation in `docs/architecture/`. |
+
+Superpowers is a set of skills for coding agents. It first works out a written design with the owner and waits for approval. It then writes a plan of small tasks, and builds each one test-first with code reviews.
+
+### Architecture documentation
+
+*All decided 29 December 2026.* The documentation in `docs/architecture/` must be easy to understand for an average engineer.
+
+| ID | Requirement |
+|---|---|
+| ARCH-1 | It explains the high-level architecture of the project. |
+| ARCH-2 | It describes the high-level logical components, modules and packages of the application. |
+| ARCH-3 | It explains how maintainability and modularity are addressed, meaning high cohesion and low coupling. |
+| ARCH-4 | It shows context, component and runtime diagrams. |
+| ARCH-5 | Below each diagram, it shows a catalog of the components in that diagram. |
+| ARCH-6 | It justifies the chosen programming languages, libraries, frameworks and external services, and names the alternatives that were discarded. |
+| ARCH-7 | It explains how the security requirements are addressed. |
+| ARCH-8 | It explains how the performance requirements are addressed. |
+| ARCH-9 | It shows the calculated maintainability and code quality metrics. |
+| ARCH-10 | The diagrams are drawn with [Diagram Design](https://github.com/cathrynlavery/diagram-design/tree/main) by cathrynlavery. |
+
+Diagram Design is also an agent skill. An agent such as Claude draws each diagram as an HTML file with an embedded SVG image, so a script alone cannot draw one.
+
 ## 2. Proposals, not yet agreed
 
 IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5.
@@ -135,6 +175,23 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 | P-12 | If two copies still overlap, the newest change per title wins. | The marker in P-11 cannot catch every case, such as an offline computer. |
 | P-13 | When the marker cannot be checked because the computer is offline, open anyway and synchronize later. | The user is not locked out of their own data. |
 | P-25 | Store API keys in the macOS Keychain, never in the code, the repository or Google Drive. A later Windows version would use Windows Credential Manager. | The keys belong to the user's own accounts, and the repository is public. |
+
+### Development
+
+| ID | Proposal | Reason |
+|---|---|---|
+| P-26 | Build the UI with Electron and TypeScript, and test it with Playwright. See [section 4](#4-ui-technology-comparison). | It is the best fit found for DEV-4 and DEV-5. |
+| P-27 | Run the automated tests against recorded sample data, not the live data sources. | Tests stay repeatable and do not use up the monthly request limits. |
+| P-28 | Split DEV-11 in two. The hook does the quick, mechanical part: it calculates the metrics, updates their tables, checks the diagrams, and stops the commit when the code structure changed but the documentation did not. Claude writes the explanations and draws the diagrams as part of each change. | Explanations and diagrams need Claude. Running it inside the hook would make every commit slow, cost usage and need a connection. |
+| P-29 | Repeat the hook's checks on GitHub, and block merging when they fail. | A local hook can be skipped. |
+| P-30 | Export the diagrams as SVG with system fonts, and show them in Markdown pages. | GitHub does not display HTML files as pages, and the default style loads fonts from Google. |
+| P-31 | Reject code when a function has a cyclomatic complexity above 10 or a cognitive complexity above 15, when modules depend on each other in a circle, or when a stable module depends on a less stable one. | These are common starting limits and can be tuned later. |
+| P-32 | Report afferent and efferent coupling per module, without a fixed limit at first. | Good values depend on the role of the module. The rules on circles and stability in P-31 already catch the harmful cases. |
+| P-33 | Use GitHub's own checks: code scanning, secret scanning, and Dependabot for vulnerable libraries. | They are [available for public repositories](https://docs.github.com/en/code-security/getting-started/github-security-features). |
+| P-34 | Claude opens a pull request for each security fix, and the owner merges it. | A wrong automatic fix could otherwise reach users without anyone seeing it. |
+| P-35 | Run the automatic fixes with the [Claude Code GitHub Action](https://code.claude.com/docs/en/github-actions.md). | It can run on a schedule. It needs a Claude subscription token or API key stored as a GitHub secret, and each run uses that subscription or is billed. |
+| P-36 | Publish a release automatically when a version tag is created and all checks pass. | The owner decides when, and the rest needs no manual work. |
+| P-37 | Start with releases that are not signed by Apple, and pay for signing before sharing the application with others. | Signing and notarization need the Apple Developer Program, at [99 USD a year](https://developer.apple.com/help/account/membership/program-enrollment). Without them, macOS [blocks the first start](https://flaviocopes.com/macos-open-anyway/) until the user allows it in System Settings. |
 
 ## 3. Data source comparison
 
@@ -212,7 +269,33 @@ At an estimated 5–10 KB of text per title, the MVP with Apple's store is about
 - Whether TMDB keywords are good enough for styles such as "slow-burning".
 - Whether a source supplies direct Rotten Tomatoes links (DATA-4).
 
-## 4. Open questions
+## 4. UI technology comparison
+
+Checked on 29 December 2026 from public documentation. Nothing was built or run.
+
+### Recommendation
+
+Use **Electron with TypeScript**, tested with **Playwright**. The MVP runs only on Mac, so what matters most is how well end-to-end tests work there. The framework used inside the window, such as React, does not change how the tests work and can be chosen during the specification.
+
+| | Electron | Tauri | SwiftUI |
+|---|---|---|---|
+| What it is | Web technology with its own built-in browser | Web technology using the Mac's own web view, with a Rust core | Apple's native UI toolkit |
+| End-to-end tests on Mac | [Playwright](https://playwright.dev/docs/api/class-electron), which can also take screenshots, record video and replace native dialogs. Its Electron support is labelled experimental | [Tauri's own driver does not support Mac](https://v2.tauri.app/develop/tests/webdriver/manual-setup/). [WebdriverIO does](https://webdriver.io/docs/desktop-testing/tauri/platform-support), through a plugin added to debug builds | Apple's XCUITest. On test servers it can [stop at a password prompt](https://developer.apple.com/forums/thread/793307) unless the machine is configured for it |
+| Metrics for DEV-9 | [SonarJS](https://github.com/SonarSource/SonarJS/blob/master/packages/analysis/src/jsts/rules/README.md) for both complexities, and [dependency-cruiser](https://github.com/sverweij/dependency-cruiser/blob/main/doc/cli.md) for coupling | The same for the UI, plus separate tools for Rust | Not checked |
+| Reuse of the prototype | Possible, because it is also web technology | Possible | None, the screens would be rebuilt |
+| Later Windows version | Yes | Yes | No |
+| Example size on Mac | [323 MB](https://betterstack.com/community/guides/scaling-nodejs/tauri-vs-electron-vs-deno-vs-electrobun/) | [57 MB](https://betterstack.com/community/guides/scaling-nodejs/tauri-vs-electron-vs-deno-vs-electrobun/) | Not checked |
+
+The main price of Electron is its size. Tauri is the alternative if a small download matters more than the simplest testing.
+
+### Points to handle
+
+- **Test build and release build differ slightly.** Playwright needs an Electron debugging setting that a secure release would normally switch off. The end-to-end tests would run on a build that is otherwise identical, followed by a short start-up check of the real release.
+- **Tests on GitHub cost nothing.** GitHub's standard Mac machines are [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+- **Diagrams may change more than expected.** Diagram Design's own documentation says that the same request can produce a different layout each time, and suggests Mermaid for documentation that changes often. Redrawing only the diagrams affected by a change, as in P-28, limits this.
+- **Security fixes need the right access.** The Claude GitHub App [can read Dependabot alerts](https://code.claude.com/docs/en/github-actions.md), but its listed permissions do not name code scanning alerts, so this needs a check during setup.
+
+## 5. Open questions
 
 1. Is the recommended pair of data sources acceptable, including a probable €1 a month for MDBList?
 2. Are Trakt and Letterboxd correctly left out of the MVP scores?
@@ -220,3 +303,8 @@ At an estimated 5–10 KB of text per title, the MVP with Apple's store is about
 4. Is the application for personal use only, or will it be shared or sold? Several sources restrict commercial use.
 5. Should the year of publication (BROWSE-4) be a filter, a sort order, or both?
 6. Which of the other proposals in section 2 are accepted?
+7. Is Electron accepted as the UI technology, in spite of its size (P-26)?
+8. May the pre-commit hook do only the quick part of the architecture documentation, with Claude writing the rest during each change (P-28)?
+9. May Claude's security fixes merge themselves when all checks pass, or do they wait for the owner's review (P-34)?
+10. Are the quality limits in P-31 acceptable as a start?
+11. Is 99 USD a year for Apple signing acceptable, and from when (P-37)?
