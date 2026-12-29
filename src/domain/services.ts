@@ -1,5 +1,5 @@
-import type { ServiceId } from './request.ts';
-import type { Job, Step } from './sync-status.ts';
+import type { Reason, ServiceId } from './request.ts';
+import type { Job, Step, SyncStatus } from './sync-status.ts';
 import type { Kind, Title, TitleRow, TitleScores } from './title.ts';
 
 /** One page of an answer. `next` is the position of the following page. */
@@ -20,6 +20,13 @@ export interface Catalogue {
   countries(): Promise<Country[]>;
   titles(country: string, offer: 'included' | 'store', cursor: string | null): Promise<Page<Title>>;
   changes(country: string, type: 'new' | 'removed', from: Date, cursor: string | null): Promise<Page<Title>>;
+}
+
+/** Whether a service can be used. It never contains the key itself. */
+export interface ServiceCheck {
+  found: boolean;
+  connected: boolean;
+  error: string | null;
 }
 
 export const LARGEST_BATCH = 200;
@@ -48,6 +55,10 @@ export interface SyncState {
   read: number;
   skipped: number;
   newTitles: number;
+  /** The finished download replaces the old list, instead of adding to it. */
+  replace: boolean;
+  /** Why the last job ended early, and when. */
+  stopped: { reason: Reason; service: ServiceId; at: string } | null;
 }
 
 export interface Store {
@@ -68,4 +79,21 @@ export interface Store {
   requestsThisMonth(service: ServiceId): number;
   saveKeywordCounts(counts: Record<string, number>): void;
   close(): void;
+}
+
+/** Runs downloads and refreshes. There is never more than one at a time. */
+export interface Sync {
+  status(): SyncStatus;
+  /** Downloads everything for a country, or continues when that was interrupted. */
+  start(country: string): void;
+  /** Gets only the changes. Downloads everything when there is no complete or recent list. */
+  refresh(): void;
+  /** Continues an interrupted download. Does nothing when there is none, or when no requests are left. */
+  resume(): void;
+  /** Removes scores that are too old to keep. */
+  tidyUp(): void;
+  /** Resolves when nothing is running. */
+  idle(): Promise<void>;
+  /** Ends the running job after the current request. It can be continued later. */
+  stop(): Promise<void>;
 }

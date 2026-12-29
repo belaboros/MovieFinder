@@ -1,4 +1,5 @@
 import type { Result } from '../domain/command.ts';
+import type { SyncStatus } from '../domain/sync-status.ts';
 import { findView, type ViewId } from '../domain/views.ts';
 
 /** Names of the messages between the window and the main process. */
@@ -6,6 +7,7 @@ export const CHANNEL = {
   invoke: 'moviefinder:invoke',
   viewAction: 'moviefinder:view-action',
   viewState: 'moviefinder:view-state',
+  syncStatus: 'moviefinder:sync-status',
 } as const;
 
 export interface ViewState {
@@ -18,6 +20,7 @@ export type ViewAction = { type: 'open_view'; view: ViewId };
 export interface MovieFinderBridge {
   invoke(name: string, input: unknown): Promise<Result>;
   onViewAction(listener: (action: ViewAction) => void): () => void;
+  onSyncStatus(listener: (status: SyncStatus) => void): () => void;
   reportView(state: ViewState): void;
 }
 

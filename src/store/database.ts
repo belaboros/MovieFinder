@@ -19,6 +19,8 @@ const NOTHING_YET: SyncState = {
   read: 0,
   skipped: 0,
   newTitles: 0,
+  replace: false,
+  stopped: null,
 };
 
 const DAMAGED = [11, 26]; // SQLite's codes for "corrupt" and "not a database"

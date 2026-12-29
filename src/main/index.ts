@@ -1,10 +1,11 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { app, ipcMain, type BrowserWindow } from 'electron';
+import { app, ipcMain, shell, type BrowserWindow } from 'electron';
 import { CHANNEL, parseViewState, type ViewState } from '../bridge/contract.ts';
 import { appInfoCommand } from '../commands/app-info.ts';
 import { createRegistry, type Registry } from '../commands/registry.ts';
+import { connect, type Addresses } from './connect.ts';
 import { setMenu } from './menu.ts';
 import { runSmokeTest, SMOKE_OPTION } from './smoke.ts';
 import { bringToFront, openWindow, registerPages, servePages } from './window.ts';
@@ -15,8 +16,37 @@ let screenIsDrawn = () => {};
 const firstScreen = new Promise<void>((done) => (screenIsDrawn = done));
 const isSmokeTest = process.argv.includes(SMOKE_OPTION);
 
+const NOWHERE = 'http://127.0.0.1:9';
+
+/** Tests and the start check must never reach the real services or the user's Keychain. */
+function addresses(): Addresses {
+  const safe = { catalogueUrl: NOWHERE, scoresUrl: NOWHERE, securityTool: '/nowhere/security' };
+  if (__TEST_BUILD__) {
+    return {
+      catalogueUrl: process.env.MOVIEFINDER_CATALOGUE_URL ?? safe.catalogueUrl,
+      scoresUrl: process.env.MOVIEFINDER_SCORES_URL ?? safe.scoresUrl,
+      securityTool: process.env.MOVIEFINDER_SECURITY_TOOL ?? safe.securityTool,
+    };
+  }
+  return isSmokeTest ? safe : {};
+}
+
+const HOUR = 60 * 60 * 1000;
+
 function connectBridge(): Registry {
-  const registry = createRegistry([appInfoCommand({ name: app.name, version: app.getVersion() })]);
+  const { commands, sync } = connect({
+    folder: app.getPath('userData'),
+    addresses: addresses(),
+    onStatus: (status) => window?.webContents.send(CHANNEL.syncStatus, status),
+    openInBrowser: (address) => shell.openExternal(address),
+  });
+  sync.tidyUp();
+  sync.resume();
+  setInterval(() => {
+    sync.tidyUp();
+    sync.resume();
+  }, HOUR);
+  const registry = createRegistry([appInfoCommand({ name: app.name, version: app.getVersion() }), ...commands]);
   ipcMain.handle(CHANNEL.invoke, (_event, name: unknown, input: unknown) =>
     typeof name === 'string' ? registry.invoke(name, input) : { ok: false, error: 'The command name must be text' },
   );

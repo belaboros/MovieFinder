@@ -14,7 +14,7 @@ export const VIEWS: readonly View[] = [
     label: 'Browse',
     heading: 'Find something to watch',
     emptyTitle: 'Nothing here yet',
-    emptyText: 'Movie data comes in the next version.',
+    emptyText: 'The movie list is empty.',
   },
   {
     id: 'watchlist',
@@ -43,7 +43,7 @@ export const VIEWS: readonly View[] = [
     label: 'Preferences',
     heading: 'Preferences',
     emptyTitle: 'Nothing here yet',
-    emptyText: 'Your settings come in the next version.',
+    emptyText: 'Your settings appear here.',
   },
 ];
 

@@ -1,13 +1,16 @@
 import { contextBridge, ipcRenderer, type IpcRendererEvent } from 'electron';
-import { CHANNEL, type MovieFinderBridge, type ViewAction } from './contract.ts';
+import { CHANNEL, type MovieFinderBridge } from './contract.ts';
+
+function listen<T>(channel: string, listener: (message: T) => void): () => void {
+  const handler = (_event: IpcRendererEvent, message: T) => listener(message);
+  ipcRenderer.on(channel, handler);
+  return () => ipcRenderer.removeListener(channel, handler);
+}
 
 const bridge: MovieFinderBridge = {
   invoke: (name, input) => ipcRenderer.invoke(CHANNEL.invoke, name, input),
-  onViewAction(listener) {
-    const handler = (_event: IpcRendererEvent, action: ViewAction) => listener(action);
-    ipcRenderer.on(CHANNEL.viewAction, handler);
-    return () => ipcRenderer.removeListener(CHANNEL.viewAction, handler);
-  },
+  onViewAction: (listener) => listen(CHANNEL.viewAction, listener),
+  onSyncStatus: (listener) => listen(CHANNEL.syncStatus, listener),
   reportView: (state) => ipcRenderer.send(CHANNEL.viewState, state),
 };
 

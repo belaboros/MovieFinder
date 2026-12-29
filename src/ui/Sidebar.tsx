@@ -1,9 +1,12 @@
 import { Button } from 'react-aria-components';
+import type { SyncStatus } from '../domain/sync-status.ts';
 import { VIEWS, type ViewId } from '../domain/views.ts';
+import { RefreshPanel } from './RefreshPanel.tsx';
 
 interface Props {
   current: ViewId;
   version: string;
+  status: SyncStatus;
   onOpen(view: ViewId): void;
 }
 
@@ -18,13 +21,19 @@ function Logo() {
   );
 }
 
-export function Sidebar({ current, version, onOpen }: Props) {
+export function Brand() {
+  return (
+    <div className="brand">
+      <Logo />
+      <span>MovieFinder</span>
+    </div>
+  );
+}
+
+export function Sidebar({ current, version, status, onOpen }: Props) {
   return (
     <aside className="side">
-      <div className="brand">
-        <Logo />
-        <span>MovieFinder</span>
-      </div>
+      <Brand />
       <nav aria-label="Main">
         {VIEWS.map((view) => (
           <Button
@@ -37,6 +46,7 @@ export function Sidebar({ current, version, onOpen }: Props) {
           </Button>
         ))}
       </nav>
+      <RefreshPanel status={status} />
       <p className="version">{version && `Version ${version}`}</p>
     </aside>
   );

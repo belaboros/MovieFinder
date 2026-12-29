@@ -97,6 +97,6 @@ test('Security: a release build has no test server', () => {
   expect(files.length).toBeGreaterThan(2);
   for (const file of files) {
     const text = readFileSync(join(file.parentPath, file.name), 'utf8');
-    expect(text, file.name).not.toMatch(/test-server|MOVIEFINDER_USER_DATA|MOVIEFINDER_TEST/);
+    expect(text, file.name).not.toMatch(/test-server|MOVIEFINDER_(USER_DATA|TEST|CATALOGUE_URL|SCORES_URL|SECURITY_TOOL)/);
   }
 });
