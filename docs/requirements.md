@@ -205,7 +205,7 @@ Use two sources together:
 1. **[Streaming Availability API](https://www.movieofthenight.com/about/api) by Movie of the Night** for the catalogue. It is the only affordable source found that documents new, updated and removed titles per country and service, which is what DATA-2 needs.
 2. **[MDBList](https://mdblist.com/)** for the scores. It is the only affordable source found that covers IMDb, the Tomatometer and the Popcornmeter together.
 
-Neither source is confirmed to supply styles or sub-genres (PREF-4). TMDB keywords are the likely candidate, and need a check.
+Styles and sub-genres (PREF-4) are the open gap. MDBList can [return keywords with each title](https://api.mdblist.com/docs/), so they may not need a third source. Whether the keywords are good enough needs a check.
 
 The low-cost fallback for the catalogue is TMDB. It can list titles by service and country, but the application would have to list everything again and work out the changes itself.
 
@@ -227,18 +227,18 @@ The Streaming Availability API also returns genres, release years, and IMDb and 
 |---|---|---|---|---|
 | IMDb rating | [Yes](https://mdblist.com/) | Yes | [Yes](https://data.imdb.com/non-commercial-datasets) | No |
 | Tomatometer | [Yes](https://mdblist.com/) | [Movies only](https://api.market/blog/proapi/rotten-tomatoes/best-rotten-tomatoes-api) | No | Yes |
-| Popcornmeter | Yes, according to [two](https://github.com/olivertgwalton/jellyfin-plugin-mdblist-ratings) [applications](https://github.com/Kometa-Team/Kometa/blob/master/modules/mdblist.py) that read it. MDBList's own pages were not clear | [No](https://api.market/blog/proapi/rotten-tomatoes/best-rotten-tomatoes-api) | No | Yes |
-| Limits | [1,000 requests a day free](https://docs.mdblist.com/docs/supporter) | [1,000 requests a day free](https://api.market/blog/proapi/rotten-tomatoes/best-rotten-tomatoes-api) | Daily files, no request limit found | Not public |
+| Popcornmeter | [Yes](https://api.mdblist.com/docs/), listed there as "popcorn" | [No](https://api.market/blog/proapi/rotten-tomatoes/best-rotten-tomatoes-api) | No | Yes |
+| Limits | [1,000 requests a day free](https://docs.mdblist.com/docs/supporter), with up to [200 titles per request](https://api.mdblist.com/docs/) | [1,000 requests a day free](https://api.market/blog/proapi/rotten-tomatoes/best-rotten-tomatoes-api) | Daily files, no request limit found | Not public |
 | Cost | Free, then [€1 a month for 10,000 a day or €2 for 25,000](https://docs.mdblist.com/docs/supporter) | Free tier, paid tiers not checked | Free | Not public |
 | Terms | Personal use may cache results for [up to 7 days](https://docs.mdblist.com/docs/api_usage) | [Non-commercial (CC BY-NC 4.0)](https://omdbapi.com) | [Personal and non-commercial](https://help.imdb.com/article/imdb/general-information/can-i-use-imdb-data-in-my-software/G5JTRESSHJBBHTGX), with credit to IMDb | [Partners only, on approval](https://api.market/blog/proapi/rotten-tomatoes/best-rotten-tomatoes-api) |
 
 ### What the recommendation means for the design
 
-- **Scores need their own refresh.** No "changed scores only" feed was found, and MDBList's 7-day cache limit means that saved scores have to be renewed weekly or removed. This applies to the cloud copy too, and it limits how literally DATA-2 can apply to scores.
+- **Scores are simplest to renew in full.** MDBList's 7-day cache limit means that saved scores have to be renewed weekly or removed, and this applies to the cloud copy too. A full renewal is small, so it can run with every refresh. MDBList also has a [list of recently updated titles](https://api.mdblist.com/docs/), but does not say whether a changed score counts as an update.
 - **The MVP has about 10,800 titles in the Dutch example.** That is about 343 subscription titles plus about 10,500 in Apple's store (see [How much data to expect](#how-much-data-to-expect)).
 - **The catalogue source covers titles to rent or buy.** The Streaming Availability API can list them separately from subscription titles, for example as `apple.rent` and `apple.buy` ([specification](https://github.com/movieofthenight/streaming-availability-api/blob/main/openapi.yaml)). How complete its Dutch Apple data is has not been tested.
 - **One full catalogue download fits the free plan, but two in a month do not.** At 20 titles per request, it needs about 540 of the 1,000 monthly requests. A second full download in the same month, for example after changing the country, would exceed the limit. Refreshes use the same allowance, at 25 changes per request, and the number of changes per month is not known.
-- **Scores probably need the €1 a month MDBList plan.** At one request per title, 10,800 titles take 11 days on the free tier, which is longer than the 7-day cache limit. The €1 plan takes just over a day. Requesting several titles at once could bring this back to the free tier, but its limits are not confirmed.
+- **Scores fit the free MDBList plan.** One request can [look up as many as 200 titles](https://api.mdblist.com/docs/), so 10,800 titles need about 55 of the 1,000 daily requests. Even the 24,444 subscription titles of all seven services would need about 125. This assumes that a batch counts as one request, which MDBList's limits imply but do not say outright.
 - **More services can exceed the free catalogue plan.** In the Dutch example, all seven services need about 1,220 requests for their subscription titles alone.
 - **Each user needs their own keys.** MDBList says [not to ship a shared key](https://docs.mdblist.com/docs/api_usage) in a distributed application. A shared key for the catalogue source would also share one monthly limit.
 
@@ -266,8 +266,8 @@ At an estimated 5–10 KB of text per title, the MVP with Apple's store is about
 - Coverage and accuracy for the user's own country and services, using real requests, especially for titles to rent or buy.
 - How many catalogue changes a normal month brings, and whether price changes count as updates.
 - The full terms of the Streaming Availability API and TMDB, which could not be read automatically.
-- MDBList's support for requesting several titles at once, and its Popcornmeter coverage for series.
-- Whether TMDB keywords are good enough for styles such as "slow-burning".
+- With a real MDBList request: that a batch counts as one request, that it returns all five scores, and how many titles, especially series, have a Popcornmeter score.
+- Whether keywords from MDBList or TMDB are good enough for styles such as "slow-burning".
 - Whether a source supplies direct Rotten Tomatoes links (DATA-4).
 
 ## 4. Development notes
@@ -281,7 +281,7 @@ Checked on 29 December 2026 from public documentation.
 
 ## 5. Open questions
 
-1. Is the recommended pair of data sources acceptable, including a probable €1 a month for MDBList?
+1. Is the recommended pair of data sources acceptable? The MVP should fit both free plans, with one full catalogue download a month.
 2. Are Trakt and Letterboxd correctly left out of the MVP scores?
 3. Does RUN-1 cover different computers as well as one computer? P-11 to P-13 assume that it does.
 4. Will the application later be shared or sold? The owner is the only user right now, but several sources restrict commercial use.
