@@ -1,0 +1,24 @@
+import type { Reason, ServiceId } from './request.ts';
+
+export type Job = 'download' | 'refresh';
+export type Step = 'included' | 'store' | 'changes' | 'scores';
+
+/** What the window shows about the movie data. */
+export interface SyncStatus {
+  /** "empty": nothing downloaded yet. "stopped": the last job ended early, see `error`. */
+  state: 'empty' | 'running' | 'ready' | 'stopped';
+  country: string | null;
+  job: Job | null;
+  step: Step | null;
+  read: number;
+  lastRefresh: string | null;
+  /** The last refresh is too old, so everything has to be downloaded again. */
+  tooOld: boolean;
+  requestsLeft: number;
+  incomplete: boolean;
+  scoresExpired: boolean;
+  newTitles: number;
+  /** Changes whenever the list of titles changed, so that the window reads it again. */
+  listVersion: number;
+  error: { reason: Reason; service: ServiceId; text: string } | null;
+}
