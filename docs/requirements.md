@@ -20,7 +20,7 @@ This document has four parts, and an item moves from one to another only when it
 | Area | In the MVP |
 |---|---|
 | Home country | Chosen by the user, not fixed (PREF-1) |
-| Streaming provider | Apple TV only |
+| Streaming provider | Apple TV only, including titles to rent or buy in Apple's store (DATA-9) |
 | Permanent storage | Google Drive |
 | Scores | IMDb, Tomatometer, Popcornmeter, TMDB user score and Metacritic Metascore |
 | Refresh | On first run, at start after asking, and on request (DATA-6 to DATA-8) |
@@ -45,12 +45,13 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 |---|---|
 | DATA-1 | The application downloads all the movie metadata upfront. *Decided 29 December 2026.* |
 | DATA-2 | When the user starts "refresh movie data", the application downloads only the changes. *Decided 29 December 2026.* |
-| DATA-3 | The data covers the movies and series that the user's subscriptions offer in their country. |
+| DATA-3 | The data covers the movies and series that the user's streaming providers offer in their country. |
 | DATA-4 | The data includes metadata such as links to IMDb and Rotten Tomatoes. |
 | DATA-5 | The data includes the list of genres and the list of styles or sub-genres. |
 | DATA-6 | On first execution, the application does a full sync and download. *Decided 29 December 2026.* |
 | DATA-7 | When the application starts, a dialog asks the user whether to refresh the movie data. *Decided 29 December 2026.* |
 | DATA-8 | The user can start "refresh movie data" at any time. *Decided 29 December 2026.* |
+| DATA-9 | The data includes titles to rent or buy, not only titles included in a subscription. *Decided 29 December 2026.* |
 
 ### Browsing
 
@@ -60,6 +61,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | BROWSE-2 | The user can filter by movies or series, by genre, and by style or sub-genre. |
 | BROWSE-3 | The user can sort by aggregated score, ascending or descending. |
 | BROWSE-4 | The user can use the year of publication when browsing. |
+| BROWSE-5 | A filter shows or hides titles to rent or buy. *Decided 29 December 2026.* |
 
 ### The user's own data
 
@@ -87,17 +89,17 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 
 ## 2. Proposals, not yet agreed
 
-IDs are not reused. P-5 is now part of PREF-5.
+IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5.
 
 ### Movie data
 
 | ID | Proposal | Reason |
 |---|---|---|
-| P-1 | Read "all the movie metadata" in DATA-1 as every title on the user's chosen subscriptions in their country. | The user cannot stream anything outside that set. |
+| P-1 | Read "all the movie metadata" in DATA-1 as every title that the user's chosen providers offer in their country, including titles to rent or buy. | The user cannot watch anything outside that set through those providers. |
 | P-2 | A refresh also covers titles that left a service and scores that changed, not only new titles. | Otherwise the local list slowly becomes wrong. |
 | P-3 | A refresh never changes watched marks, personal ratings, the watchlist or the blacklist, even when a title leaves a service. | This data cannot be downloaded again. |
 | P-4 | If the last refresh is too old for the source to list the changes, download everything again. | The recommended source only looks back 31 days. |
-| P-18 | For the MVP, count only titles included in the Apple TV subscription, not titles to rent or buy in Apple's store. | The goal is to find titles on the user's subscriptions. |
+| P-24 | Show titles to rent or buy by default, and mark each one so that the extra cost is clear. | The user sees the full choice without mistaking a paid title for an included one. |
 | P-19 | When the user changes the home country, download the full catalogue for the new country. Keep watched marks, personal ratings, the watchlist and the blacklist. | Catalogues differ by country, and a list of changes only works within one country. |
 | P-20 | At the first start, ask for the country before the first download begins. | The download depends on the country. |
 
@@ -172,14 +174,16 @@ The Streaming Availability API also returns genres, release years, and IMDb and 
 ### What the recommendation means for the design
 
 - **Scores need their own refresh.** No "changed scores only" feed was found, and MDBList's 7-day cache limit means that saved scores have to be renewed weekly or removed. This applies to the cloud copy too, and it limits how literally DATA-2 can apply to scores.
-- **The MVP should fit both free plans.** With about 343 Apple TV titles, as in the Dutch example below, a full download needs about 18 catalogue requests out of 1,000 a month. Scores need at most 343 requests out of 1,000 a day, at one request per title. The two points after this one matter only when more services are added.
-- **The first catalogue download can exceed the free plan with more services.** The Streaming Availability API returns [20 titles per request](https://github.com/movieofthenight/streaming-availability-api/blob/main/openapi.yaml). In the Dutch example below, Apple TV, Netflix and HBO Max need about 630 requests and fit. All seven services need about 1,220 and do not fit in one month.
-- **Scores for a large catalogue probably need a small MDBList plan.** At one request per title, those three services (12,502 titles) take 13 days on the free tier and about half a day on the €2 tier. Requesting several titles at once would reduce this, but its limits are not confirmed.
+- **The MVP has about 10,800 titles in the Dutch example.** That is about 343 subscription titles plus about 10,500 in Apple's store (see [How much data to expect](#how-much-data-to-expect)).
+- **The catalogue source covers titles to rent or buy.** The Streaming Availability API can list them separately from subscription titles, for example as `apple.rent` and `apple.buy` ([specification](https://github.com/movieofthenight/streaming-availability-api/blob/main/openapi.yaml)). How complete its Dutch Apple data is has not been tested.
+- **One full catalogue download fits the free plan, but two in a month do not.** At 20 titles per request, it needs about 540 of the 1,000 monthly requests. A second full download in the same month, for example after changing the country, would exceed the limit. Refreshes use the same allowance, at 25 changes per request, and the number of changes per month is not known.
+- **Scores probably need the €1 a month MDBList plan.** At one request per title, 10,800 titles take 11 days on the free tier, which is longer than the 7-day cache limit. The €1 plan takes just over a day. Requesting several titles at once could bring this back to the free tier, but its limits are not confirmed.
+- **More services can exceed the free catalogue plan.** In the Dutch example, all seven services need about 1,220 requests for their subscription titles alone.
 - **Each user needs their own keys.** MDBList says [not to ship a shared key](https://docs.mdblist.com/docs/api_usage) in a distributed application. A shared key for the catalogue source would also share one monthly limit.
 
 ### How much data to expect
 
-An [iPhoned article](https://www.iphoned.nl/nieuws/streamingdienst-meeste-films/) gives these counts for the Netherlands on 10 December 2026. They are an example, because catalogues differ by country.
+An [iPhoned article](https://www.iphoned.nl/nieuws/streamingdienst-meeste-films/) gives these counts for the Netherlands on 10 December 2026. They are an example, because catalogues differ by country, and they do not include titles to rent or buy.
 
 | Service | Movies | Series | Total |
 |---|---:|---:|---:|
@@ -192,11 +196,14 @@ An [iPhoned article](https://www.iphoned.nl/nieuws/streamingdienst-meeste-films/
 | Apple TV | 125 | 218 | 343 |
 | **All seven, counting shared titles more than once** | **16,441** | **8,003** | **24,444** |
 
-At an estimated 5–10 KB of text per title, Apple TV is about 2–4 MB and all seven services are about 120–250 MB. The size per title is an estimate, not a measurement, and it excludes poster images.
+For titles to rent or buy, [JustWatch's Dutch page](https://justwatch.com/nl/provider/apple-itunes) lists 10,499 movies and series in the Apple TV Store. Some of them may also be in the subscription.
+
+At an estimated 5–10 KB of text per title, the MVP with Apple's store is about 55–110 MB. Apple TV subscription titles alone are about 2–4 MB, and the subscription titles of all seven services are about 120–250 MB. The size per title is an estimate, not a measurement, and it excludes poster images.
 
 ### Still to verify
 
-- Coverage and accuracy for the user's own country and services, using real requests.
+- Coverage and accuracy for the user's own country and services, using real requests, especially for titles to rent or buy.
+- How many catalogue changes a normal month brings, and whether price changes count as updates.
 - The full terms of the Streaming Availability API and TMDB, which could not be read automatically.
 - MDBList's support for requesting several titles at once, and its Popcornmeter coverage for series.
 - Whether TMDB keywords are good enough for styles such as "slow-burning".
@@ -204,7 +211,7 @@ At an estimated 5–10 KB of text per title, Apple TV is about 2–4 MB and all 
 
 ## 4. Open questions
 
-1. Is the recommended pair of data sources acceptable, now that the MVP should fit both free plans?
+1. Is the recommended pair of data sources acceptable, including a probable €1 a month for MDBList?
 2. Are Trakt and Letterboxd correctly left out of the MVP scores?
 3. Does RUN-1 cover different computers as well as one computer? P-11 to P-13 assume that it does.
 4. Is the application for personal use only, or will it be shared or sold? Several sources restrict commercial use.
