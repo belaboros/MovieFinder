@@ -13,6 +13,20 @@ This document has four parts, and an item moves from one to another only when it
 
 ## 1. Agreed requirements
 
+### MVP scope
+
+*Decided 29 December 2026.* The MVP is the first usable version. Requirements outside this scope stay agreed, but can come later.
+
+| Area | In the MVP |
+|---|---|
+| Streaming provider | Apple TV only |
+| Permanent storage | Google Drive |
+| Scores | IMDb, Tomatometer, Popcornmeter, TMDB user score and Metacritic Metascore |
+| Refresh | On first run, at start after asking, and on request (DATA-6 to DATA-8) |
+| Upload | At exit after asking, and on request (STORE-4, STORE-5) |
+
+The owner asked for "all the ratings proposed by you and me". This is read as the five scores above. Trakt and Letterboxd were discussed but advised against, so they are left out.
+
 ### Preferences
 
 | ID | Requirement |
@@ -21,7 +35,7 @@ This document has four parts, and an item moves from one to another only when it
 | PREF-2 | The user can set their current streaming subscriptions, such as Apple TV, Netflix and HBO. |
 | PREF-3 | The user can set genres of interest, such as sci-fi, thriller, comedy and drama. |
 | PREF-4 | The user can set styles or sub-genres, such as sitcom, slow-burning and dystopian. |
-| PREF-5 | The user can set preferred scores for the IMDb rating, the Rotten Tomatoes Tomatometer and the Rotten Tomatoes Popcornmeter. The list of scores can grow. |
+| PREF-5 | The user can set preferred scores for the IMDb rating, the Rotten Tomatoes Tomatometer, the Rotten Tomatoes Popcornmeter, the TMDB user score and the Metacritic Metascore. The list of scores can grow. *Last two added 29 December 2026.* |
 | PREF-6 | The user can choose whether the score conditions are combined with AND or OR. |
 
 ### Movie data
@@ -33,6 +47,9 @@ This document has four parts, and an item moves from one to another only when it
 | DATA-3 | The data covers the movies and series that the user's subscriptions offer in their country. |
 | DATA-4 | The data includes metadata such as links to IMDb and Rotten Tomatoes. |
 | DATA-5 | The data includes the list of genres and the list of styles or sub-genres. |
+| DATA-6 | On first execution, the application does a full sync and download. *Decided 29 December 2026.* |
+| DATA-7 | When the application starts, a dialog asks the user whether to refresh the movie data. *Decided 29 December 2026.* |
+| DATA-8 | The user can start "refresh movie data" at any time. *Decided 29 December 2026.* |
 
 ### Browsing
 
@@ -55,11 +72,18 @@ This document has four parts, and an item moves from one to another only when it
 
 | ID | Requirement |
 |---|---|
-| STORE-1 | Data is kept in durable cloud storage. *Decided 29 December 2026.* |
-| STORE-2 | The cloud data is synchronized to the local disk, so that the application responds fast while it runs. *Decided 29 December 2026.* |
+| STORE-1 | Data is kept in durable cloud storage, which is Google Drive. *Decided 29 December 2026.* |
+| STORE-2 | The cloud data is synchronized to the local disk, and the application works with that local copy. *Decided 29 December 2026.* |
+| STORE-3 | The movie data and the personal preferences are uploaded to the cloud storage. *Decided 29 December 2026.* |
+| STORE-4 | Before the application exits, it asks the user whether to upload. *Decided 29 December 2026.* |
+| STORE-5 | The user can start "upload movie data" at any time. *Decided 29 December 2026.* |
 | RUN-1 | The application prevents the same user from running it in multiple instances. *Decided 29 December 2026.* |
+| RUN-2 | The application runs locally on the user's computer. *Decided 29 December 2026.* |
+| RUN-3 | The application is fast and responsive when it works with the locally downloaded data. Refresh and upload may be slower. *Decided 29 December 2026.* |
 
 ## 2. Proposals, not yet agreed
+
+IDs are not reused. P-5 is now part of PREF-5.
 
 ### Movie data
 
@@ -69,12 +93,13 @@ This document has four parts, and an item moves from one to another only when it
 | P-2 | A refresh also covers titles that left a service and scores that changed, not only new titles. | Otherwise the local list slowly becomes wrong. |
 | P-3 | A refresh never changes watched marks, personal ratings or the watchlist, even when a title leaves a service. | This data cannot be downloaded again. |
 | P-4 | If the last refresh is too old for the source to list the changes, download everything again. | The recommended source only looks back 31 days. |
+| P-18 | For the MVP, count only titles included in the Apple TV subscription, not titles to rent or buy in Apple's store. | The goal is to find titles on the user's subscriptions. |
 
 ### Scores
 
 | ID | Proposal | Reason |
 |---|---|---|
-| P-5 | Offer the TMDB user score and the Metacritic Metascore as extra scores, off by default. | TMDB can stand in when Rotten Tomatoes has no score. Metascore shows how good critics found a title, not only the share of positive reviews. |
+| P-14 | Keep the TMDB and Metacritic scores off until the user selects them. | More scores make an AND filter stricter. |
 | P-6 | Treat a missing score as "unknown", not as a failed condition. | With AND, one missing score would otherwise hide a good title. |
 | P-7 | Calculate the aggregated score by converting each selected score to 0–100 and averaging them. | The sources use different scales. |
 
@@ -82,7 +107,10 @@ This document has four parts, and an item moves from one to another only when it
 
 | ID | Proposal | Reason |
 |---|---|---|
-| P-8 | Use Google Drive as the cloud storage, with a SQLite database on the local disk. The owner likes that Drive is free but has not confirmed the choice. | Each user signs in with their own account, and there is no server to run. |
+| P-8 | Keep the local copy in a SQLite database. Google Drive itself is now agreed in STORE-1. | It gives fast filtering and sorting without a server. |
+| P-15 | Include watched marks, personal ratings and the watchlist in every upload, with the preferences. | STORE-3 names only movie data and preferences, but this data cannot be downloaded again. |
+| P-16 | Save every change to the local disk at once. If the user skips the upload or the application crashes, offer the upload again at the next start. | Uploads happen only on request or at exit, so Drive can be behind the local copy. |
+| P-17 | On first execution, restore an existing copy from Drive before downloading movie data. | The user keeps their own data when they move to a new computer. |
 | P-9 | Synchronize exported files in a visible Drive folder, not the live database file. | A live database file can be corrupted by syncing, and Google [deletes the hidden app folder](https://developers.google.com/workspace/drive/api/guides/appdata) when the app is disconnected. |
 | P-10 | On one computer, use a local lock. Opening the application again brings the running window to the front. | This is reliable without a network. |
 | P-11 | Across computers, keep an "in use" marker in Drive that the application renews. A second computer can take over, and the marker expires a few minutes after a crash. | A local lock cannot see another computer. |
@@ -130,7 +158,8 @@ The Streaming Availability API also returns genres, release years, and IMDb and 
 ### What the recommendation means for the design
 
 - **Scores need their own refresh.** No "changed scores only" feed was found, and MDBList's 7-day cache limit means that saved scores have to be renewed weekly or removed. This applies to the cloud copy too, and it limits how literally DATA-2 can apply to scores.
-- **The first catalogue download can exceed the free plan.** The Streaming Availability API returns [20 titles per request](https://github.com/movieofthenight/streaming-availability-api/blob/main/openapi.yaml). In the Dutch example below, Apple TV, Netflix and HBO Max need about 630 requests and fit. All seven services need about 1,220 and do not fit in one month.
+- **The MVP should fit both free plans.** With about 343 Apple TV titles, as in the Dutch example below, a full download needs about 18 catalogue requests out of 1,000 a month. Scores need at most 343 requests out of 1,000 a day, at one request per title. The two points after this one matter only when more services are added.
+- **The first catalogue download can exceed the free plan with more services.** The Streaming Availability API returns [20 titles per request](https://github.com/movieofthenight/streaming-availability-api/blob/main/openapi.yaml). In the Dutch example below, Apple TV, Netflix and HBO Max need about 630 requests and fit. All seven services need about 1,220 and do not fit in one month.
 - **Scores for a large catalogue probably need a small MDBList plan.** At one request per title, those three services (12,502 titles) take 13 days on the free tier and about half a day on the €2 tier. Requesting several titles at once would reduce this, but its limits are not confirmed.
 - **Each user needs their own keys.** MDBList says [not to ship a shared key](https://docs.mdblist.com/docs/api_usage) in a distributed application. A shared key for the catalogue source would also share one monthly limit.
 
@@ -161,9 +190,9 @@ At an estimated 5–10 KB of text per title, Apple TV is about 2–4 MB and all 
 
 ## 4. Open questions
 
-1. Is the recommended pair of data sources acceptable, including a possible €1–2 a month for MDBList?
-2. Which country and subscriptions should the first test use?
-3. Is Google Drive the confirmed cloud storage (P-8)?
+1. Is the recommended pair of data sources acceptable, now that the MVP should fit both free plans?
+2. Which home country should the MVP be tested with?
+3. Are Trakt and Letterboxd correctly left out of the MVP scores?
 4. Does RUN-1 cover different computers as well as one computer? P-11 to P-13 assume that it does.
 5. Is the application for personal use only, or will it be shared or sold? Several sources restrict commercial use.
 6. Should the year of publication (BROWSE-4) be a filter, a sort order, or both?
