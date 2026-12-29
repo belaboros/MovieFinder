@@ -1,0 +1,26 @@
+{
+  "domain": {
+    "mayUse": [],
+    "purpose": "Types and pure rules that both sides share, such as the list of views"
+  },
+  "commands": {
+    "mayUse": ["domain"],
+    "purpose": "One function per action on data, with a check of every input"
+  },
+  "bridge": {
+    "mayUse": ["domain"],
+    "purpose": "The typed messages between the window and the main process"
+  },
+  "ui": {
+    "mayUse": ["domain", "bridge"],
+    "purpose": "The React screens and the actions that change the view"
+  },
+  "test-server": {
+    "mayUse": ["domain", "commands", "bridge"],
+    "purpose": "MCP server that lets Claude call the app directly, in test builds only"
+  },
+  "main": {
+    "mayUse": ["domain", "commands", "bridge", "test-server"],
+    "purpose": "Creates the modules and connects them. Also the window, single instance, start and exit"
+  }
+}

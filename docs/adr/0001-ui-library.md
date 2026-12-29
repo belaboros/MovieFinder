@@ -126,9 +126,12 @@ The speed result covers simple data in memory. It does not include posters, a da
 - Playwright's Electron support is labelled experimental. WebdriverIO's Electron service is the fallback.
 - System dialogs must be replaced by stand-ins in Playwright tests, so they need a separate manual check.
 
-## Still to confirm
+## Confirmed on a Mac
 
-- Repeat the trial on a Mac, both locally and on a GitHub Mac machine.
+On 29 December 2026 the first version of the real app repeated the trial:
+
+- **Bela's Mac** (macOS 27.3.1, M3 Max): all 15 acceptance tests of that day passed, and so did the check of the packaged app.
+- **GitHub's Mac** (`macos-26-arm64`): all 19 acceptance tests passed.
 
 ## When to look at this again
 

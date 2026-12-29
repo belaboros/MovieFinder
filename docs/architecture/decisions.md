@@ -1,0 +1,29 @@
+# Decisions
+
+## Languages, libraries and frameworks
+
+| Choice | Why | Discarded |
+|---|---|---|
+| Electron | Strongest tools for automated tests, and the prototype could be reused | Tauri, SwiftUI, Flutter ([ADR 0001](../adr/0001-ui-library.md)) |
+| React | Mature accessible components | Svelte, Vue (ADR 0001) |
+| TypeScript 6 | One language on both sides, with checked messages between them. Version 7 is not supported by typescript-eslint yet | JavaScript: no type checks. Rust or Swift: a second language |
+| React Aria Components | Keyboard and screen reader support is built in, and clear roles help the tests | Own controls: easy to get wrong |
+| Zod | Checks outside data and gives the TypeScript type at the same time | Checks by hand: easy to forget |
+| MCP SDK | Claude already speaks this protocol | WebMCP: still experimental (ADR 0001) |
+| electron-vite | Builds the main process, bridge and window with one configuration | Separate Vite configurations: more to maintain |
+| Vitest | Fast, and uses the same build tool | Jest: needs its own TypeScript setup |
+| Playwright | Clicks through the real application | WebdriverIO: the fallback if Playwright drops Electron |
+| ESLint with SonarJS | Measures cyclomatic and cognitive complexity | SonarQube: needs a server or an account |
+| dependency-cruiser | Reads the dependencies between files | Madge: finds circles, but not our other rules |
+| electron-builder | Makes the `.dmg` and `.zip` with an ad hoc signature | Electron Forge: also possible, more parts to configure |
+
+## External services
+
+None is connected yet. The [requirements](../requirements.md#3-data-source-comparison) compare the data sources in detail.
+
+| Choice | Why | Discarded |
+|---|---|---|
+| Streaming Availability API | Documents new, changed and removed titles per country | TMDB: no list of availability changes. Watchmode: changes only in paid plans |
+| MDBList | IMDb, Tomatometer and Popcornmeter in one place | OMDb: no Popcornmeter. Rotten Tomatoes: partners only |
+| Google Drive | Chosen by the owner. The user signs in inside the application | The folder of Google's Drive app: cannot confirm an upload |
+| GitHub | Code, checks and releases in one place, free for public repositories | Not compared with others |

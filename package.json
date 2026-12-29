@@ -1,0 +1,63 @@
+{
+  "name": "moviefinder",
+  "productName": "MovieFinder",
+  "version": "0.1.0",
+  "description": "Find the next movie or series to watch",
+  "author": "Bela",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "main": "out/main/index.js",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "electron-vite build",
+    "build:test": "electron-vite build --mode test",
+    "start": "electron-vite preview",
+    "dev": "electron-vite dev",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:acceptance": "playwright test",
+    "postinstall": "install-electron",
+    "quality": "tsx quality/metrics.ts && tsx quality/architecture.ts",
+    "metrics:write": "tsx quality/metrics.ts --write",
+    "package:mac": "npm run build && electron-builder --mac --publish never",
+    "check:release": "node tests/release/check.mjs"
+  },
+  "dependencies": {
+    "@fontsource/roboto": "6.0.1",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "react": "19.3.1",
+    "react-aria-components": "1.23.0",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@electron/asar": "4.3.4",
+    "@electron/fuses": "2.1.3",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "dependency-cruiser": "18.9.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "electron-vite": "6.0.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "globals": "17.15.1",
+    "tsx": "4.23.18",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2"
+  },
+  "overrides": {
+    "tar": "8.2.3"
+  }
+}

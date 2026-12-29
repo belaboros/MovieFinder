@@ -1,0 +1,7 @@
+{
+  "x": { "mayUse": ["a"], "purpose": "fixture" },
+  "y": { "mayUse": ["a"], "purpose": "fixture" },
+  "a": { "mayUse": ["b"], "purpose": "fixture" },
+  "b": { "mayUse": ["c"], "purpose": "fixture" },
+  "c": { "mayUse": [], "purpose": "fixture" }
+}
