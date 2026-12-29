@@ -64,13 +64,13 @@ export function openWindow(): BrowserWindow {
       contextIsolation: true,
       sandbox: true,
       nodeIntegration: false,
-      // The spell checker would download dictionaries from Google.
-      spellcheck: false,
     },
   });
   window.webContents.on('will-navigate', (event) => event.preventDefault());
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   window.webContents.session.setPermissionRequestHandler((_contents, _permission, answer) => answer(false));
+  // On Linux, where tests run, the spell checker would download dictionaries from Google.
+  window.webContents.session.setSpellCheckerEnabled(false);
   void window.loadURL(HOME);
   return window;
 }

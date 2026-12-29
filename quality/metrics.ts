@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { cruise, type ICruiseResult } from 'dependency-cruiser';
+import { cruise, type ICruiseResult, type IDependency } from 'dependency-cruiser';
 import { ESLint, type Linter } from 'eslint';
 import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
@@ -28,6 +28,8 @@ export interface Metrics {
   moduleEdges: Edge[];
   fileEdges: Edge[];
   functions: FunctionMetrics[];
+  /** Code that the checks could not see, so it is not allowed. */
+  blindSpots: string[];
 }
 
 export const METRICS_FILE = 'docs/architecture/metrics.md';
@@ -39,16 +41,37 @@ const moduleOf = (file: string) => /^src\/([^/]+)\//.exec(file)?.[1];
 
 // --- Dependencies ---------------------------------------------------------------------------------
 
-async function readFileEdges(root: string): Promise<Edge[]> {
+interface Dependencies {
+  fileEdges: Edge[];
+  detours: string[];
+}
+
+/** Libraries and built-in modules are fine. Project files outside src/ are not. */
+const isDetour = ({ resolved, couldNotResolve }: IDependency) =>
+  !resolved.startsWith('src/') &&
+  !resolved.includes('node_modules/') &&
+  // Some libraries hide their files from this tool, but a missing project file starts with a dot.
+  (!couldNotResolve || resolved.startsWith('.'));
+
+async function readDependencies(root: string): Promise<Dependencies> {
   const { output } = await cruise(['src'], {
     baseDir: root,
     exclude: { path: '\\.test\\.tsx?$' },
-    includeOnly: { path: '^src/' },
+    doNotFollow: { path: 'node_modules' },
     tsPreCompilationDeps: true,
   });
-  return (output as ICruiseResult).modules
-    .flatMap(({ source, dependencies }) => dependencies.map(({ resolved }): Edge => [source, resolved]))
-    .sort((a, b) => a.join().localeCompare(b.join()));
+  const uses = (output as ICruiseResult).modules
+    .filter(({ source }) => source.startsWith('src/'))
+    .flatMap(({ source, dependencies }) => dependencies.filter((to) => !to.coreModule).map((to) => ({ source, to })));
+  return {
+    fileEdges: uses
+      .filter(({ to }) => to.resolved.startsWith('src/'))
+      .map(({ source, to }): Edge => [source, to.resolved])
+      .sort((a, b) => a.join().localeCompare(b.join())),
+    detours: uses
+      .filter(({ to }) => isDetour(to))
+      .map(({ source, to }) => `${source} uses ${to.resolved}, which is outside src`),
+  };
 }
 
 function toModuleEdges(fileEdges: Edge[]): Edge[] {
@@ -75,7 +98,18 @@ const MEASURE: Linter.Config = {
   languageOptions: { parser: tseslint.parser as Linter.Parser },
   linterOptions: { noInlineConfig: true },
   plugins: { sonarjs: sonarjs as unknown as ESLint.Plugin },
-  rules: { complexity: ['error', 0], 'sonarjs/cognitive-complexity': ['error', 0] },
+  rules: {
+    complexity: ['error', 0],
+    'sonarjs/cognitive-complexity': ['error', 0],
+    'no-restricted-syntax': [
+      'error',
+      { selector: "MemberExpression[object.type='MetaProperty'][property.name=/^glob/]", message: 'import.meta.glob' },
+      {
+        selector: "NewExpression[callee.name='URL'] MemberExpression[object.type='MetaProperty'][property.name='url']",
+        message: 'new URL with import.meta.url',
+      },
+    ],
+  },
 };
 
 function toFunction(file: string, message: Linter.LintMessage): FunctionMetrics {
@@ -101,30 +135,59 @@ function toFunctions(file: string, messages: Linter.LintMessage[]): FunctionMetr
   return functions;
 }
 
-async function measureFunctions(root: string, files: string[]): Promise<FunctionMetrics[]> {
+interface Measured {
+  functions: FunctionMetrics[];
+  hidden: string[];
+}
+
+async function measureFiles(root: string, files: string[]): Promise<Measured> {
   const eslint = new ESLint({ cwd: root, overrideConfigFile: true, overrideConfig: MEASURE });
   const lint = async (file: string) => {
     const [result] = await eslint.lintText(readFileSync(join(root, file), 'utf8'), { filePath: file });
-    return toFunctions(file, result?.messages ?? []);
+    const messages = result?.messages ?? [];
+    const hidden = messages.filter((m) => m.ruleId === 'no-restricted-syntax');
+    return {
+      functions: toFunctions(file, messages),
+      hidden: hidden.map((m) => `${file}:${m.line} uses ${m.message}, which hides a dependency`),
+    };
   };
-  return (await Promise.all(files.map(lint))).flat();
+  const results = await Promise.all(files.map(lint));
+  return { functions: results.flatMap((r) => r.functions), hidden: results.flatMap((r) => r.hidden) };
 }
 
 // --- Measure and judge ----------------------------------------------------------------------------
 
-export async function measure(root: string): Promise<Metrics> {
-  const files = readdirSync(join(root, 'src'), { recursive: true, encoding: 'utf8' })
-    .map((file) => `src/${file.replaceAll('\\', '/')}`)
-    .filter((file) => /\.tsx?$/.test(file) && !TESTS.test(file) && !file.endsWith('.d.ts'))
+function listFiles(root: string): string[] {
+  return readdirSync(join(root, 'src'), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name !== '.DS_Store')
+    .map((entry) => relative(root, join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
     .sort();
-  const fileEdges = await readFileEdges(root);
+}
+
+function findStrays(files: string[]): string[] {
+  return [
+    ...files
+      .filter((file) => !moduleOf(file) && !file.endsWith('.d.ts'))
+      .map((file) => `${file} is not in a module folder`),
+    ...files
+      .filter((file) => !/\.(tsx?|css|html)$/.test(file))
+      .map((file) => `${file} has a file type that cannot be measured`),
+  ];
+}
+
+export async function measure(root: string): Promise<Metrics> {
+  const all = listFiles(root);
+  const files = all.filter((file) => /\.tsx?$/.test(file) && !TESTS.test(file) && !file.endsWith('.d.ts'));
+  const { fileEdges, detours } = await readDependencies(root);
   const moduleEdges = toModuleEdges(fileEdges);
   const names = [...new Set(files.map(moduleOf))].filter((name) => name !== undefined).sort();
+  const { functions, hidden } = await measureFiles(root, files);
   return {
     modules: names.map((name) => measureModule(name, moduleEdges)),
     moduleEdges,
     fileEdges,
-    functions: await measureFunctions(root, files),
+    functions,
+    blindSpots: [...findStrays(all), ...detours, ...hidden],
   };
 }
 
@@ -173,12 +236,19 @@ function listViolations({ modules, moduleEdges }: Metrics, allowed: Modules): st
   ];
 }
 
-export function findViolations(metrics: Metrics, allowed: Modules): string[] {
-  const inside = metrics.fileEdges.filter(([from, to]) => moduleOf(from) === moduleOf(to));
+function circleViolations({ moduleEdges, fileEdges }: Metrics): string[] {
+  const inside = fileEdges.filter(([from, to]) => moduleOf(from) === moduleOf(to));
   return [
-    ...complexityViolations(metrics.functions),
-    ...findCircles(metrics.moduleEdges).map((circle) => `Circle between modules: ${circle}`),
+    ...findCircles(moduleEdges).map((circle) => `Circle between modules: ${circle}`),
     ...findCircles(inside).map((circle) => `Circle between files: ${circle}`),
+  ];
+}
+
+export function findViolations(metrics: Metrics, allowed: Modules): string[] {
+  return [
+    ...metrics.blindSpots,
+    ...complexityViolations(metrics.functions),
+    ...circleViolations(metrics),
     ...stabilityViolations(metrics),
     ...listViolations(metrics, allowed),
   ];
@@ -188,7 +258,8 @@ export function findViolations(metrics: Metrics, allowed: Modules): string[] {
 
 const highest = (values: number[]) => Math.max(0, ...values);
 
-export function renderMetrics({ modules, functions }: Metrics): string {
+export function renderMetrics(metrics: Metrics): string {
+  const { modules, functions } = metrics;
   const top = [...functions]
     .sort((a, b) => b.cognitive - a.cognitive || b.cyclomatic - a.cyclomatic || a.file.localeCompare(b.file) || a.line - b.line)
     .slice(0, 10);
@@ -202,8 +273,8 @@ This page is generated by \`npm run metrics:write\`. A pull request is rejected 
 |---|---:|---:|
 | Highest cyclomatic complexity of a function | ${highest(functions.map((f) => f.cyclomatic))} | ${LIMITS.cyclomatic} |
 | Highest cognitive complexity of a function | ${highest(functions.map((f) => f.cognitive))} | ${LIMITS.cognitive} |
-| Circular dependencies | 0 | 0 |
-| Modules that depend on a less stable one | 0 | 0 |
+| Circular dependencies | ${circleViolations(metrics).length} | 0 |
+| Modules that depend on a less stable one | ${stabilityViolations(metrics).length} | 0 |
 
 - **Cyclomatic complexity** counts the paths through a function.
 - **Cognitive complexity** estimates how hard a function is to read. Nested conditions count more.

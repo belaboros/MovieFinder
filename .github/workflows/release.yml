@@ -1,6 +1,6 @@
 name: Release
 
-# A tag such as v0.1.0 publishes a release. A manual run and a pull request only build and check it.
+# Pushing a tag such as v0.1.0 publishes a release. A manual run and a pull request only build and check it.
 on:
   push:
     tags: ['v*']
@@ -10,8 +10,10 @@ on:
       - .github/workflows/release.yml
       - build/**
       - electron-builder.yml
+      - electron.vite.config.ts
+      - package.json
       - package-lock.json
-      - src/main/**
+      - src/**
       - tests/release/**
 
 permissions:
@@ -19,7 +21,7 @@ permissions:
 
 jobs:
   tag:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -49,6 +51,9 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run package:mac
+        env:
+          # electron-builder skips even the ad hoc signature on pull requests. No signing secret is used here.
+          CSC_FOR_PULL_REQUEST: 'true'
       - run: npm run check:release
       - name: Calculate the SHA-256 values
         working-directory: dist
@@ -64,7 +69,7 @@ jobs:
           retention-days: 7
 
   publish:
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push'
     needs: [tag, checks, package]
     runs-on: ubuntu-latest
     timeout-minutes: 5

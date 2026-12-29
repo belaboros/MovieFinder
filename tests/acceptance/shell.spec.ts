@@ -40,9 +40,18 @@ test('RUN-4: a small window stays usable', async () => {
   await running.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(800, 600));
   await expect.poll(() => running.window.evaluate(() => innerWidth)).toBe(800);
   for (const view of VIEWS) {
-    await expect(running.window.getByRole('button', { name: view.label, exact: true })).toBeInViewport({ ratio: 1 });
+    const button = running.window.getByRole('button', { name: view.label, exact: true });
+    await expect(button).toBeInViewport({ ratio: 1 });
+    await button.click();
+    await expect(running.window.getByRole('heading', { level: 1, name: view.heading })).toBeInViewport({ ratio: 1 });
+    const cutOff = await running.window.evaluate(() =>
+      ['.app', '.side', '.main'].filter((name) => {
+        const part = document.querySelector(name);
+        return !part || part.scrollWidth > part.clientWidth || part.getBoundingClientRect().right > innerWidth;
+      }),
+    );
+    expect(cutOff, view.label).toEqual([]);
   }
-  expect(await running.window.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(800);
 });
 
 test('RUN-6: the app uses Charcoal and Roboto', async () => {
@@ -57,20 +66,31 @@ test('RUN-6: the app uses Charcoal and Roboto', async () => {
   expect(look.loaded).toBeGreaterThan(0);
 });
 
-test('RUN-1: a second start brings the first window to the front', async () => {
-  // The virtual screen on Linux has no window manager and cannot minimize, so the window is hidden there.
-  const canMinimize = process.platform === 'darwin';
-  const isAway = () =>
-    running.app.evaluate(({ BrowserWindow }) => {
-      const first = BrowserWindow.getAllWindows()[0];
-      return !first || first.isMinimized() || !first.isVisible();
-    });
+const isAway = () =>
+  running.app.evaluate(({ BrowserWindow }) => {
+    const first = BrowserWindow.getAllWindows()[0];
+    return !first || first.isMinimized() || !first.isVisible();
+  });
+
+/** Minimizes the window. The virtual screen on Linux has no window manager for that, so it is hidden there. */
+async function putAway(): Promise<void> {
   await running.app.evaluate(({ BrowserWindow }, minimize) => {
     const first = BrowserWindow.getAllWindows()[0];
     if (minimize) first?.minimize();
     else first?.hide();
-  }, canMinimize);
+  }, process.platform === 'darwin');
   await expect.poll(isAway).toBe(true);
+}
+
+test('RUN-1: the Dock icon brings a minimized window back', async () => {
+  await putAway();
+  // macOS sends "activate" for a click on the Dock icon, and when the running app is opened again.
+  await running.app.evaluate(({ app }) => app.emit('activate'));
+  await expect.poll(isAway).toBe(false);
+});
+
+test('RUN-1: a second start brings the first window to the front', async () => {
+  await putAway();
 
   const electron = createRequire(import.meta.url)('electron') as unknown as string;
   const second = spawn(electron, [...extraArgs, APP_ROOT], { env: appEnv(running.userData), stdio: 'ignore' });
@@ -102,6 +122,42 @@ test('Security: the window cannot leave the app', async () => {
   expect(running.app.windows()).toHaveLength(1);
 });
 
+test('Security: the window is sandboxed and isolated', async () => {
+  const settings = await running.app.evaluate(({ BrowserWindow }) => {
+    const contents = BrowserWindow.getAllWindows()[0]?.webContents as unknown as {
+      getLastWebPreferences(): Electron.WebPreferences;
+    };
+    const { sandbox, contextIsolation, nodeIntegration, webSecurity } = contents.getLastWebPreferences();
+    return { sandbox, contextIsolation, nodeIntegration, webSecurity };
+  });
+  expect(settings).toEqual({ sandbox: true, contextIsolation: true, nodeIntegration: false, webSecurity: true });
+});
+
+test('Security: the content policy blocks connections and inline scripts', async () => {
+  const blocked = await running.window.evaluate(async () => {
+    const found: string[] = [];
+    document.addEventListener('securitypolicyviolation', (event) => found.push(event.effectiveDirective));
+    await fetch('https://example.com').catch(() => undefined);
+    const script = document.createElement('script');
+    script.textContent = 'document.title = "changed"';
+    document.body.append(script);
+    await new Promise((done) => setTimeout(done, 100));
+    return { found, title: document.title };
+  });
+  expect(blocked.title).toBe('MovieFinder');
+  expect(blocked.found).toEqual(expect.arrayContaining(['connect-src', 'script-src-elem']));
+});
+
+test('Security: the menu offers no developer tools', async () => {
+  const roles = await running.app.evaluate(({ Menu }) => {
+    const all = (menu: Electron.Menu | null | undefined): string[] =>
+      (menu?.items ?? []).flatMap((item) => [String(item.role).toLowerCase(), ...all(item.submenu)]);
+    return all(Menu.getApplicationMenu());
+  });
+  expect(roles).toEqual(expect.arrayContaining(['copy', 'paste', 'minimize']));
+  for (const role of ['toggledevtools', 'reload', 'forcereload']) expect(roles).not.toContain(role);
+});
+
 test('Security: the window has no access to Node', async () => {
   const types = await running.window.evaluate('[typeof require, typeof process, typeof module]');
   expect(types).toEqual(['undefined', 'undefined', 'undefined']);
@@ -110,10 +166,12 @@ test('Security: the window has no access to Node', async () => {
 test('Security: a bad message is refused', async () => {
   const answers = await running.window.evaluate(async () => [
     await window.movieFinder.invoke('nope', {}),
-    await window.movieFinder.invoke(42 as unknown as string, {}),
+    await window.movieFinder.invoke(['get_app_info'] as unknown as string, {}),
+    await window.movieFinder.invoke({ toString: 1 } as unknown as string, {}),
   ]);
   expect(answers[0]).toEqual({ ok: false, error: 'Unknown command: nope' });
-  expect(answers[1]).toMatchObject({ ok: false });
+  expect(answers[1]).toEqual({ ok: false, error: 'The command name must be text' });
+  expect(answers[2]).toEqual(answers[1]);
   await running.window.getByRole('button', { name: 'Watched', exact: true }).click();
   await expect(running.window.getByRole('heading', { name: 'What you have watched' })).toBeVisible();
 });

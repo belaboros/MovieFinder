@@ -46,6 +46,29 @@ test('rejects a folder without an entry in the module list, and the reverse', as
   ]);
 });
 
+test('rejects files that no module owns and file types that it cannot measure', async () => {
+  expect(await violations('stray-file')).toEqual([
+    'src/helper.ts is not in a module folder',
+    'src/ui/old.js has a file type that cannot be measured',
+  ]);
+});
+
+test('rejects a detour through a file outside src', async () => {
+  expect(await violations('detour')).toEqual(['src/ui/u.ts uses tools/z.ts, which is outside src']);
+});
+
+test('rejects imports that the dependency check cannot see', async () => {
+  expect(await violations('hidden-import')).toEqual([
+    'src/ui/u.ts:2 uses import.meta.glob, which hides a dependency',
+    'src/ui/u.ts:3 uses new URL with import.meta.url, which hides a dependency',
+  ]);
+});
+
+test('counts circles and unstable dependencies on the page', async () => {
+  expect(renderMetrics(await measure(fixture('circle')))).toContain('| Circular dependencies | 1 | 0 |');
+  expect(renderMetrics(await measure(fixture('unstable')))).toContain('| Modules that depend on a less stable one | 1 | 0 |');
+});
+
 test('writes the numbers for each module', async () => {
   const text = renderMetrics(await measure(fixture('unstable')));
   expect(text).toContain('| `a` | 2 | 1 | 0.33 |');

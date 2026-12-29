@@ -23,6 +23,8 @@ Each module has one responsibility that fits in one sentence. The [component cat
 
 The limits are in [`quality/limits.json`](../../quality/limits.json). A comment in the code cannot switch them off. The current numbers are on the [metrics page](metrics.md).
 
+The check also refuses what it cannot see: files outside a module folder, other file types, imports from outside `src/`, and `import.meta.glob`. One gap remains: it does not measure code that stands outside a function.
+
 ## Tests
 
 | Level | Tool | Proves |

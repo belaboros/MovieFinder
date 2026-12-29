@@ -33,12 +33,17 @@ await check('the app starts and draws its first screen', () => {
   return output.includes(`smoke-test ok ${version}`) ? '' : `unexpected output "${output.trim()}"`;
 });
 
-await check('debugging and Node options are switched off', async () => {
+const FUSES = {
+  RunAsNode: FuseState.DISABLE,
+  EnableNodeOptionsEnvironmentVariable: FuseState.DISABLE,
+  EnableNodeCliInspectArguments: FuseState.DISABLE,
+  EnableEmbeddedAsarIntegrityValidation: FuseState.ENABLE,
+  OnlyLoadAppFromAsar: FuseState.ENABLE,
+};
+await check('Node options and debugging are off, and the app code is protected', async () => {
   const fuses = await getCurrentFuseWire(app);
-  const open = ['RunAsNode', 'EnableNodeOptionsEnvironmentVariable', 'EnableNodeCliInspectArguments'].filter(
-    (name) => fuses[FuseV1Options[name]] !== FuseState.DISABLE,
-  );
-  return open.length ? `still on: ${open.join(', ')}` : '';
+  const wrong = Object.keys(FUSES).filter((name) => fuses[FuseV1Options[name]] !== FUSES[name]);
+  return wrong.length ? `wrong setting: ${wrong.join(', ')}` : '';
 });
 
 await check('the test server is not included', () => {
