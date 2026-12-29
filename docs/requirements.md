@@ -19,6 +19,7 @@ This document has four parts, and an item moves from one to another only when it
 
 | Area | In the MVP |
 |---|---|
+| Platform | Mac only (RUN-5) |
 | Home country | Chosen by the user, not fixed (PREF-1) |
 | Streaming provider | Apple TV only, including titles to rent or buy in Apple's store (DATA-9) |
 | Permanent storage | Google Drive |
@@ -86,6 +87,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | RUN-2 | The application runs locally on the user's computer. *Decided 29 December 2026.* |
 | RUN-3 | The application is fast and responsive when it works with the locally downloaded data. Refresh and upload may be slower. *Decided 29 December 2026.* |
 | RUN-4 | The user interface is user-friendly. *Stated 29 December 2026.* |
+| RUN-5 | The MVP supports only Mac. *Decided 29 December 2026.* |
 
 ## 2. Proposals, not yet agreed
 
@@ -132,6 +134,7 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 | P-11 | Across computers, keep an "in use" marker in Drive that the application renews. A second computer can take over, and the marker expires a few minutes after a crash. | A local lock cannot see another computer. |
 | P-12 | If two copies still overlap, the newest change per title wins. | The marker in P-11 cannot catch every case, such as an offline computer. |
 | P-13 | When the marker cannot be checked because the computer is offline, open anyway and synchronize later. | The user is not locked out of their own data. |
+| P-25 | Store API keys in the macOS Keychain, never in the code, the repository or Google Drive. A later Windows version would use Windows Credential Manager. | The keys belong to the user's own accounts, and the repository is public. |
 
 ## 3. Data source comparison
 
