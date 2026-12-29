@@ -118,7 +118,7 @@ When a catalogue already exists, the new one replaces it only when it is complet
 
 ### Refresh
 
-1. Ask for everything updated since the last successful refresh, with one day of overlap. The source says that ["updated" includes additions and removals](https://github.com/movieofthenight/streaming-availability-api/blob/main/openapi.yaml).
+1. Ask for the titles that are new and the titles that were removed since the last successful refresh, with one day of overlap. *Changed after the check in section 12: the source's "updated" list is far too long.*
 2. Save changed titles, and mark titles with no Apple option left as no longer available (P-2).
 3. Renew all scores.
 
@@ -270,6 +270,17 @@ This is a small throwaway script on Bela's Mac. It reads the keys from the Keych
 | Are the keywords good enough for the styles? | Bela decides (section 5) |
 | Do poster addresses keep working for weeks? | Renew them with each refresh |
 | Is there a direct Rotten Tomatoes link? | Link to its search page, as in the prototype |
+
+**Results on 29 December 2026,** for the Netherlands, with 25 catalogue and 4 MDBList requests and a sample of 180 popular titles:
+
+| Question | Answer |
+|---|---|
+| Apple titles, with rent and buy | Yes. All 180 have IMDb and TMDB ids and a poster |
+| Changes in 31 days | "Updated": about 44,500 by extrapolation, so it is not usable. "New" and "removed": about 314 and 1,322, or 66 requests |
+| MDBList batch | One request for 133 titles. Movies with a score: IMDb 100%, TMDB 98%, Tomatometer 82%, Popcornmeter and Metacritic 80%. Series: 96% or more |
+| Keywords | 128 of 133 movies and all 45 series have some, but many describe scenes. The share of titles with a style is measured in slice 2 |
+| Poster addresses | They are signed and expire. How soon is measured in slice 2 |
+| Rotten Tomatoes link | A link is supplied for 117 of 133 movies and all 45 series |
 
 ## 13. Slices
 
