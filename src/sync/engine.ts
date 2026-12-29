@@ -138,9 +138,10 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     const { job, read, skipped, pages, jobStarted, country } = store.state();
     const { mode, markNew, last } = phase;
     const finished = { ...NO_JOB, lastRefresh: jobStarted, incomplete: false };
+    const stored = store.counts().staging;
     const { added } = store.publish(mode, { markNew, state: { listCountry: country, ...(last ? finished : {}) } });
     store.saveState({ newTitles: markNew ? added : 0 });
-    if (last) log(`Finished the ${job}: ${read} titles on ${pages} pages, ${added} added, ${skipped} titles could not be read`);
+    if (last) log(`Finished the ${job}: ${read} titles on ${pages} pages, ${stored} different ones, ${added} added, ${skipped} titles could not be read`);
     listVersion++;
     return true;
   }
