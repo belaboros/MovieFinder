@@ -103,10 +103,11 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | DEV-5 | The UI library is chosen so that it supports this way of testing. |
 | DEV-6 | Claude can release a new version automatically. A release is a downloadable file, such as a `.zip` or `.dmg`, offered through the GitHub repository. |
 | DEV-7 | GitHub regularly runs security, vulnerability and similar checks automatically. |
-| DEV-8 | Claude automatically fixes what these checks find. |
+| DEV-8 | Claude automatically fixes what these checks find, and can merge the security fixes automatically. |
 | DEV-9 | Maintainability and code quality metrics are calculated automatically, including cyclomatic complexity, cognitive complexity, efferent coupling and afferent coupling. |
 | DEV-10 | Generated code is rejected automatically if its quality metrics are not good enough. |
-| DEV-11 | A pre-commit hook generates the architecture documentation in `docs/architecture/`. |
+| DEV-11 | The architecture documentation in `docs/architecture/`, including the metrics, is updated before each pull request. This replaces the earlier idea of generating it in a pre-commit hook. |
+| DEV-12 | Releases are not signed by Apple for now, because the owner is the only user. |
 
 Superpowers is a set of skills for coding agents. It first works out a written design with the owner and waits for approval. It then writes a plan of small tasks, and builds each one test-first with code reviews.
 
@@ -131,7 +132,7 @@ Diagram Design is also an agent skill. An agent such as Claude draws each diagra
 
 ## 2. Proposals, not yet agreed
 
-IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5.
+IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5, P-28 by DEV-11, and P-37 by DEV-12.
 
 ### Movie data
 
@@ -182,16 +183,15 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 |---|---|---|
 | P-26 | Build the UI with Electron and TypeScript, and test it with Playwright. See [section 4](#4-ui-technology-comparison). | It is the best fit found for DEV-4 and DEV-5. |
 | P-27 | Run the automated tests against recorded sample data, not the live data sources. | Tests stay repeatable and do not use up the monthly request limits. |
-| P-28 | Split DEV-11 in two. The hook does the quick, mechanical part: it calculates the metrics, updates their tables, checks the diagrams, and stops the commit when the code structure changed but the documentation did not. Claude writes the explanations and draws the diagrams as part of each change. | Explanations and diagrams need Claude. Running it inside the hook would make every commit slow, cost usage and need a connection. |
-| P-29 | Repeat the hook's checks on GitHub, and block merging when they fail. | A local hook can be skipped. |
+| P-29 | On every pull request, GitHub runs the tests and quality checks and checks that the architecture documentation is up to date. Merging is blocked when any of them fails. | This makes DEV-10 and DEV-11 hold without relying on anyone's memory. |
 | P-30 | Export the diagrams as SVG with system fonts, and show them in Markdown pages. | GitHub does not display HTML files as pages, and the default style loads fonts from Google. |
 | P-31 | Reject code when a function has a cyclomatic complexity above 10 or a cognitive complexity above 15, when modules depend on each other in a circle, or when a stable module depends on a less stable one. | These are common starting limits and can be tuned later. |
 | P-32 | Report afferent and efferent coupling per module, without a fixed limit at first. | Good values depend on the role of the module. The rules on circles and stability in P-31 already catch the harmful cases. |
 | P-33 | Use GitHub's own checks: code scanning, secret scanning, and Dependabot for vulnerable libraries. | They are [available for public repositories](https://docs.github.com/en/code-security/getting-started/github-security-features). |
-| P-34 | Claude opens a pull request for each security fix, and the owner merges it. | A wrong automatic fix could otherwise reach users without anyone seeing it. |
+| P-34 | Claude merges a security fix automatically only when all tests and quality checks pass. Otherwise the pull request waits for the owner. | A wrong fix could otherwise break the application without anyone seeing it. |
 | P-35 | Run the automatic fixes with the [Claude Code GitHub Action](https://code.claude.com/docs/en/github-actions.md). | It can run on a schedule. It needs a Claude subscription token or API key stored as a GitHub secret, and each run uses that subscription or is billed. |
 | P-36 | Publish a release automatically when a version tag is created and all checks pass. | The owner decides when, and the rest needs no manual work. |
-| P-37 | Start with releases that are not signed by Apple, and pay for signing before sharing the application with others. | Signing and notarization need the Apple Developer Program, at [99 USD a year](https://developer.apple.com/help/account/membership/program-enrollment). Without them, macOS [blocks the first start](https://flaviocopes.com/macos-open-anyway/) until the user allows it in System Settings. |
+| P-38 | Explain in the release notes how to allow the application at its first start. Look at signing again before sharing the application with others. | macOS [blocks an unsigned application](https://flaviocopes.com/macos-open-anyway/) until the user allows it in System Settings. Signing needs the Apple Developer Program, at [99 USD a year](https://developer.apple.com/help/account/membership/program-enrollment). |
 
 ## 3. Data source comparison
 
@@ -292,7 +292,7 @@ The main price of Electron is its size. Tauri is the alternative if a small down
 
 - **Test build and release build differ slightly.** Playwright needs an Electron debugging setting that a secure release would normally switch off. The end-to-end tests would run on a build that is otherwise identical, followed by a short start-up check of the real release.
 - **Tests on GitHub cost nothing.** GitHub's standard Mac machines are [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
-- **Diagrams may change more than expected.** Diagram Design's own documentation says that the same request can produce a different layout each time, and suggests Mermaid for documentation that changes often. Redrawing only the diagrams affected by a change, as in P-28, limits this.
+- **Diagrams may change more than expected.** Diagram Design's own documentation says that the same request can produce a different layout each time, and suggests Mermaid for documentation that changes often. Redrawing only the diagrams affected by a pull request limits this.
 - **Security fixes need the right access.** The Claude GitHub App [can read Dependabot alerts](https://code.claude.com/docs/en/github-actions.md), but its listed permissions do not name code scanning alerts, so this needs a check during setup.
 
 ## 5. Open questions
@@ -300,11 +300,8 @@ The main price of Electron is its size. Tauri is the alternative if a small down
 1. Is the recommended pair of data sources acceptable, including a probable €1 a month for MDBList?
 2. Are Trakt and Letterboxd correctly left out of the MVP scores?
 3. Does RUN-1 cover different computers as well as one computer? P-11 to P-13 assume that it does.
-4. Is the application for personal use only, or will it be shared or sold? Several sources restrict commercial use.
+4. Will the application later be shared or sold? The owner is the only user right now, but several sources restrict commercial use.
 5. Should the year of publication (BROWSE-4) be a filter, a sort order, or both?
 6. Which of the other proposals in section 2 are accepted?
 7. Is Electron accepted as the UI technology, in spite of its size (P-26)?
-8. May the pre-commit hook do only the quick part of the architecture documentation, with Claude writing the rest during each change (P-28)?
-9. May Claude's security fixes merge themselves when all checks pass, or do they wait for the owner's review (P-34)?
-10. Are the quality limits in P-31 acceptable as a start?
-11. Is 99 USD a year for Apple signing acceptable, and from when (P-37)?
+8. Are the quality limits in P-31 acceptable as a start?
