@@ -9,7 +9,7 @@ This document has five parts, and an item moves from one to another only when it
 - [Agreed requirements](#1-agreed-requirements) were stated or decided by the project owner.
 - [Proposals](#2-proposals-not-yet-agreed) are suggestions that the owner has not confirmed. Do not treat them as requirements.
 - [Data source comparison](#3-data-source-comparison) supports the main open choice.
-- [UI technology comparison](#4-ui-technology-comparison) is a first look that feeds the coming ADR on the UI library.
+- [Development notes](#4-development-notes) list points to handle when development is set up.
 - [Open questions](#5-open-questions) need an answer from the owner.
 
 ## 1. Agreed requirements
@@ -270,24 +270,11 @@ At an estimated 5–10 KB of text per title, the MVP with Apple's store is about
 - Whether TMDB keywords are good enough for styles such as "slow-burning".
 - Whether a source supplies direct Rotten Tomatoes links (DATA-4).
 
-## 4. UI technology comparison
+## 4. Development notes
 
-Checked on 29 December 2026 from public documentation. Nothing was built or run.
+Checked on 29 December 2026 from public documentation.
 
-**The choice is open.** It will be made in the ADR required by DEV-13, which is being written separately. This first look covers only three options. It was made before DEV-14 and compares tools that mostly drive the user interface from outside, so it does not show which option agents can call directly.
-
-| | Electron | Tauri | SwiftUI |
-|---|---|---|---|
-| What it is | Web technology with its own built-in browser | Web technology using the Mac's own web view, with a Rust core | Apple's native UI toolkit |
-| End-to-end tests on Mac | [Playwright](https://playwright.dev/docs/api/class-electron), which can also take screenshots, record video and replace native dialogs. Its Electron support is labelled experimental | [Tauri's own driver does not support Mac](https://v2.tauri.app/develop/tests/webdriver/manual-setup/). [WebdriverIO does](https://webdriver.io/docs/desktop-testing/tauri/platform-support), through a plugin added to debug builds | Apple's XCUITest. On test servers it can [stop at a password prompt](https://developer.apple.com/forums/thread/793307) unless the machine is configured for it |
-| Metrics for DEV-9 | [SonarJS](https://github.com/SonarSource/SonarJS/blob/master/packages/analysis/src/jsts/rules/README.md) for both complexities, and [dependency-cruiser](https://github.com/sverweij/dependency-cruiser/blob/main/doc/cli.md) for coupling | The same for the UI, plus separate tools for Rust | Not checked |
-| Reuse of the prototype | Possible, because it is also web technology | Possible | None, the screens would be rebuilt |
-| Later Windows version | Yes | Yes | No |
-| Example size on Mac | [323 MB](https://betterstack.com/community/guides/scaling-nodejs/tauri-vs-electron-vs-deno-vs-electrobun/) | [57 MB](https://betterstack.com/community/guides/scaling-nodejs/tauri-vs-electron-vs-deno-vs-electrobun/) | Not checked |
-
-### Points to handle
-
-- **With Electron, the test build and release build would differ slightly.** Playwright needs an Electron debugging setting that a secure release would normally switch off. The end-to-end tests would run on a build that is otherwise identical, followed by a short start-up check of the real release.
+- **The UI library is compared in ADR 0001**, proposed in [pull request 2](https://github.com/belaboros/MovieFinder/pull/2). The owner has not decided yet.
 - **Tests on GitHub cost nothing.** GitHub's standard Mac machines are [free for public repositories](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 - **Diagrams may change more than expected.** Diagram Design's own documentation says that the same request can produce a different layout each time, and suggests Mermaid for documentation that changes often. Redrawing only the diagrams affected by a pull request limits this.
 - **Security fixes need the right access.** The Claude GitHub App [can read Dependabot alerts](https://code.claude.com/docs/en/github-actions.md), but its listed permissions do not name code scanning alerts, so this needs a check during setup.
@@ -300,5 +287,5 @@ Checked on 29 December 2026 from public documentation. Nothing was built or run.
 4. Will the application later be shared or sold? The owner is the only user right now, but several sources restrict commercial use.
 5. Should the year of publication (BROWSE-4) be a filter, a sort order, or both?
 6. Which of the other proposals in section 2 are accepted?
-7. Which UI library is selected? The ADR in DEV-13 will answer this.
+7. Which UI library is selected? [ADR 0001](https://github.com/belaboros/MovieFinder/pull/2) proposes one. It also proposes that acceptance tests click through the screen and that direct calls only support them, which differs from DEV-14. If the owner accepts that, DEV-14 changes.
 8. Are the quality limits in P-31 acceptable as a start?
