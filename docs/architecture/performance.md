@@ -3,7 +3,7 @@
 | Requirement | How it is addressed | Status |
 |---|---|---|
 | Fast browsing with local data (RUN-3) | The window keeps a list of all titles in memory, without their long texts, and draws only the visible rows. Texts are prepared once for the search, and the alphabetical place once for the sorting. The filter controls react at once, and the posters follow | Now |
-| Fluent scrolling (RUN-3) | A poster is asked for only when it has been in view for a tenth of a second. At most 6 are downloaded at a time, and kept on the Mac | Now |
+| Fluent scrolling (RUN-3) | A poster is asked for only when it has been in view for a tenth of a second. At most 6 are downloaded at a time, the newest first, and kept on the Mac. A poster that has left the view is skipped | Now |
 | Browsing during a refresh (RUN-3) | Downloads run in the main process, outside the window. New titles are published in one step | Now |
 | Quick start | Pages, styles and fonts are packaged with the application, so nothing is downloaded at the start | Now |
 

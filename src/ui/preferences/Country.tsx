@@ -10,18 +10,20 @@ const start = (country: string) => void call('start_download', { country });
 function ChangeCountry({ status, onClose }: { status: SyncStatus; onClose(): void }) {
   const [chosen, setChosen] = useState(status.country ?? '');
   const [asking, setAsking] = useState(false);
+  const isRunning = status.state === 'running'; // Only one job at a time.
   return (
     <>
       <CountryField label="Home country" value={chosen} onChange={setChosen} />
       <div className="actions">
-        <button className="primary" disabled={chosen === status.country} onClick={() => setAsking(true)}>
+        <button className="primary" disabled={isRunning || chosen === status.country} onClick={() => setAsking(true)}>
           Change to this country
         </button>
         <button className="secondary" onClick={onClose}>
           Cancel
         </button>
       </div>
-      {asking && (
+      {isRunning && <p>The country can be changed when the refresh has finished.</p>}
+      {asking && !isRunning && (
         <ConfirmDownload
           title={`Change to ${countryName(chosen)}?`}
           action="Change country"

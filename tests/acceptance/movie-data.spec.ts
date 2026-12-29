@@ -175,6 +175,8 @@ test('DATA-8: a refresh shows new titles while the user browses', async () => {
   await expect(card(window, 'Saved title 00500')).toBeInViewport();
   release();
   await expect(window.getByText('2 new titles')).toBeVisible();
+  await expect(card(window, 'Saved title 00500')).toBeInViewport();
+  await expect(window.getByLabel('Sort by')).toHaveValue('title');
   await window.getByRole('button', { name: 'Show them' }).click();
   await expect(window.getByRole('article')).toHaveCount(2);
   await expect(card(window, 'Added 901')).toContainText('New');

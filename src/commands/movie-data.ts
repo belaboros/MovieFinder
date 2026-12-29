@@ -5,9 +5,10 @@ import type { AnyCommand } from './registry.ts';
 interface Options {
   sync: Sync;
   store: Pick<Store, 'list' | 'title'>;
+  posters: { skip(titleId: string): void };
 }
 
-export function movieDataCommands({ sync, store }: Options): AnyCommand[] {
+export function movieDataCommands({ sync, store, posters }: Options): AnyCommand[] {
   const nothing = z.strictObject({});
   return [
     {
@@ -48,6 +49,15 @@ export function movieDataCommands({ sync, store }: Options): AnyCommand[] {
         const title = store.title(id);
         if (!title) throw new Error('This title is unknown');
         return { overview: title.overview };
+      },
+    },
+    {
+      name: 'skip_poster',
+      description: 'Tells that the poster of a title has left the view, so that it need not be downloaded',
+      input: z.strictObject({ id: z.string() }),
+      run: async ({ id }: { id: string }) => {
+        posters.skip(id);
+        return null;
       },
     },
   ];

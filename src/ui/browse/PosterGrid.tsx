@@ -1,8 +1,9 @@
-import { memo, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import type { Prepared } from '../../domain/browse.ts';
 import type { ChangeEntry } from '../use-entries.ts';
 import { Card } from './Card.tsx';
+import { focusCard, isFocusLost } from './focus.ts';
 
 const GAP = 18;
 const NARROWEST = 156;
@@ -34,6 +35,48 @@ function useShape(grid: RefObject<HTMLDivElement | null>): Shape {
   return shape;
 }
 
+interface Layout {
+  columns: number;
+  rowHeight: number;
+  top: number;
+}
+
+/** When the number of columns or the height above the grid changes, the opened title, or else the first one in view, stays where it is on the screen. */
+function useSteadyView(scroller: RefObject<HTMLElement | null>, { columns, rowHeight, top }: Layout, items: Prepared[], open: string | null) {
+  const last = useRef<Layout & { open: string | null }>(null);
+  useLayoutEffect(() => {
+    const before = last.current;
+    last.current = { columns, rowHeight, top, open: open ?? before?.open ?? null };
+    const main = scroller.current;
+    if (!before || !main || !before.top) return;
+    const isMoved = before.top !== top && main.scrollTop > before.top; // For example by a new notice above the grid.
+    if (before.rowHeight === rowHeight && !isMoved) return;
+    const heightOf = (index: number, layout: Layout) => layout.top + Math.floor(index / layout.columns) * layout.rowHeight;
+    const isInView = (index: number) => {
+      const y = heightOf(index, before) - main.scrollTop;
+      return index >= 0 && y > -before.rowHeight && y < main.clientHeight;
+    };
+    const opened = items.findIndex(({ title }) => title.id === last.current?.open);
+    const first = Math.max(0, Math.ceil((main.scrollTop - before.top) / before.rowHeight)) * before.columns;
+    const steady = isInView(opened) ? opened : first;
+    if (main.scrollTop > 0) main.scrollTop += heightOf(steady, { columns, rowHeight, top }) - heightOf(steady, before);
+  }, [scroller, columns, rowHeight, top, items, open]);
+}
+
+/** When the title with the focus leaves the list, the next one gets it. */
+function useNextFocus(items: Prepared[]) {
+  const focused = useRef<{ id: string; index: number }>(null);
+  useEffect(() => {
+    const last = focused.current;
+    if (!last || !isFocusLost() || items.some(({ title }) => title.id === last.id)) return;
+    focused.current = null;
+    focusCard(items[Math.min(last.index, items.length - 1)]?.title.id);
+  }, [items]);
+  return (id: string, index: number) => {
+    focused.current = { id, index };
+  };
+}
+
 interface Props {
   scroller: RefObject<HTMLElement | null>;
   items: Prepared[];
@@ -49,8 +92,11 @@ export const PosterGrid = memo(function PosterGrid({ scroller, items, open, dimB
   const { width, top } = useShape(grid);
   const columns = Math.max(2, Math.floor((width + GAP) / (NARROWEST + GAP)));
   const rowHeight = Math.round(((width - GAP * (columns - 1)) / columns) * 1.5) + TEXTS;
+  const count = width ? Math.ceil(items.length / columns) : 0;
+  useSteadyView(scroller, { columns, rowHeight, top }, items, open);
+  const setFocused = useNextFocus(items);
   const rows = useVirtualizer({
-    count: width ? Math.ceil(items.length / columns) : 0,
+    count,
     getScrollElement: () => scroller.current,
     estimateSize: () => rowHeight,
     overscan: 1,
@@ -59,16 +105,16 @@ export const PosterGrid = memo(function PosterGrid({ scroller, items, open, dimB
   useLayoutEffect(() => rows.measure(), [rows, rowHeight]);
 
   return (
-    <div ref={grid} role="list" aria-label="Titles" className="grid" style={{ height: rows.getTotalSize() }}>
-      {rows.getVirtualItems().map(({ index, start }) => (
+    <div ref={grid} role="list" aria-label="Titles" className="grid" style={{ height: count * rowHeight }}>
+      {rows.getVirtualItems().map(({ index }) => (
         <div
           key={index}
           role="presentation"
           className="grid-row"
-          style={{ transform: `translateY(${start - top}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+          style={{ transform: `translateY(${index * rowHeight}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
         >
           {items.slice(index * columns, (index + 1) * columns).map((item, column) => (
-            <div key={item.title.id} role="listitem" aria-setsize={items.length} aria-posinset={index * columns + column + 1}>
+            <div key={item.title.id} role="listitem" aria-setsize={items.length} aria-posinset={index * columns + column + 1} onFocus={() => setFocused(item.title.id, index * columns + column)}>
               <Card
                 item={item}
                 isOpen={item.title.id === open}

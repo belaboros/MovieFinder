@@ -17,7 +17,9 @@ export interface Poster {
 
 export interface Posters {
   /** The poster from the disk or, the first time, from the network. Nothing when there is none. */
-  get(titleId: string, signal: AbortSignal): Promise<Poster | null>;
+  get(titleId: string): Promise<Poster | null>;
+  /** The poster has left the view. It is not downloaded any more, unless that has begun. */
+  skip(titleId: string): void;
 }
 
 interface Options {
@@ -31,7 +33,7 @@ interface Options {
   limit?: number;
 }
 
-/** Lets a few run at a time. One that is cancelled while it waits never runs. */
+/** Lets a few run at a time, the newest first. One that is cancelled while it waits never runs. */
 function createQueue(places: number) {
   const waiting: (() => void)[] = [];
   let running = 0;
@@ -41,7 +43,7 @@ function createQueue(places: number) {
     try {
       return signal.aborted ? null : await work();
     } finally {
-      const next = waiting.shift();
+      const next = waiting.pop();
       if (next) next();
       else running--;
     }
@@ -111,6 +113,7 @@ export function createPosters({ folder, addressOf, fetch, now, origin = `https:/
   const queue = createQueue(AT_ONCE);
   const failed = new Map<string, number>();
   const underWay = new Map<string, Promise<Poster | null>>();
+  const wanted = new Map<string, AbortController>();
 
   function soundAddress(titleId: string): string | null {
     const address = addressOf(titleId);
@@ -152,12 +155,19 @@ export function createPosters({ folder, addressOf, fetch, now, origin = `https:/
   const failedJustNow = (titleId: string) => now().getTime() - (failed.get(titleId) ?? -Infinity) < TRY_AGAIN_AFTER;
 
   return {
-    async get(titleId, signal) {
+    async get(titleId) {
       const kept = files.read(titleId, now());
       if (kept) return kept;
       const address = soundAddress(titleId);
       if (!address || failedJustNow(titleId)) return null;
-      return queue(signal, async () => files.read(titleId, now()) ?? loadOnce(titleId, address));
+      const control = wanted.get(titleId) ?? new AbortController();
+      wanted.set(titleId, control);
+      const poster = queue(control.signal, async () => files.read(titleId, now()) ?? loadOnce(titleId, address));
+      return poster.finally(() => wanted.get(titleId) === control && wanted.delete(titleId));
+    },
+    skip(titleId) {
+      wanted.get(titleId)?.abort();
+      wanted.delete(titleId);
     },
   };
 }

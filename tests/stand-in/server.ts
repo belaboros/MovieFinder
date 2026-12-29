@@ -110,6 +110,8 @@ export interface StandIn {
   scoresUrl: string;
   requests: SeenRequest[];
   titles: StandInTitle[];
+  /** Lists for countries that differ from the others. */
+  elsewhere: Record<string, StandInTitle[]>;
   /** Records a change, which a later refresh finds. */
   change(type: Change['type'], title: StandInTitle, time?: Date): void;
   fail(rule: Rule): void;
@@ -140,6 +142,7 @@ function refuse(rule: Rule, response: ServerResponse): void {
 
 export async function startStandIn(options: { titles?: StandInTitle[]; port?: number } = {}): Promise<StandIn> {
   const titles = options.titles ?? inventTitles();
+  const elsewhere: Record<string, StandInTitle[]> = {};
   const changes: Change[] = [];
   const requests: SeenRequest[] = [];
   const rules: (Rule & { seen: number })[] = [];
@@ -156,7 +159,7 @@ export async function startStandIn(options: { titles?: StandInTitle[]; port?: nu
   function search(query: Record<string, string>) {
     const shelf = SHELF[query.catalogs ?? ''];
     if (!shelf) return null;
-    const found = page(titles.filter((t) => t.options.some((o) => shelf.includes(o))), 20, query.cursor);
+    const found = page((elsewhere[query.country ?? ''] ?? titles).filter((t) => t.options.some((o) => shelf.includes(o))), 20, query.cursor);
     return found && { shows: found.items.map((t) => toShow(t, query.country ?? '')), ...found.more };
   }
 
@@ -209,7 +212,7 @@ export async function startStandIn(options: { titles?: StandInTitle[]; port?: nu
     delete query.apikey;
     const request: SeenRequest = { path: url.pathname, query, key, body: await readBody(message) };
     requests.push(request);
-    await Promise.all(holds.filter((h) => h.path === request.path && h.matches(request)).map((h) => h.until));
+    await Promise.all(holds.filter((h) => (h.path === request.path || (h.path.endsWith('/') && request.path.startsWith(h.path))) && h.matches(request)).map((h) => h.until));
     if (request.path.startsWith('/posters/')) return void response.writeHead(200, { 'content-type': 'image/png' }).end(POSTER);
     const refused = refusal(request);
     if (refused) return refuse(refused, response);
@@ -225,6 +228,7 @@ export async function startStandIn(options: { titles?: StandInTitle[]; port?: nu
     scoresUrl: address,
     requests,
     titles,
+    elsewhere,
     change(type, title, time = new Date()) {
       const at = titles.findIndex((t) => t.id === title.id);
       titles.splice(at < 0 ? titles.length : at, at < 0 ? 0 : 1, title);

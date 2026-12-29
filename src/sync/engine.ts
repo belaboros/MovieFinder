@@ -128,10 +128,12 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
   }
 
   function checkResult({ mode, last }: Phase & { do: 'publish' }): void {
-    const { job, read, skipped } = store.state();
+    const state = store.state();
+    const { job, read, skipped } = state;
+    const mayShrink = mode === 'add' || isForAnotherCountry(state);
     const problem =
       (tooManySkipped({ read, skipped }, true) && `${skipped} of ${read + skipped} titles could not be read`) ||
-      (last && job === 'download' && looksWrong(store.counts(), read, mode) && `only ${store.counts().staging} titles arrived`);
+      (last && job === 'download' && looksWrong(store.counts(), read, mayShrink) && `only ${store.counts().staging} titles arrived`);
     if (!problem) return;
     const error = new ServiceError('catalogue', 'data', problem);
     remember(error);
@@ -141,8 +143,10 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
 
   function publish(phase: Phase & { do: 'publish' }): boolean {
     checkResult(phase);
-    const { job, read, skipped, pages, jobStarted, country } = store.state();
-    const { mode, markNew, last } = phase;
+    const state = store.state();
+    const { job, read, skipped, pages, jobStarted, country } = state;
+    const { mode, last } = phase;
+    const markNew = phase.markNew && !isForAnotherCountry(state); // Otherwise most titles would be new.
     const finished = { ...NO_JOB, lastRefresh: jobStarted, incomplete: false };
     const stored = store.counts().staging;
     const { added } = store.publish(mode, { markNew, state: { listCountry: country, ...(last ? finished : {}) } });
@@ -255,9 +259,13 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     if (running) return;
     // The user asked for it, so a refused position may be given one more chance.
     if (canContinue(state) && state.country === country) return goOn({ restarted: false });
-    if (isForAnotherCountry(state) && state.listCountry === country && state.lastRefresh) return keepList(country);
+    if (isForAnotherCountry(state) && state.listCountry === country) return keepList(country);
+    download(country);
+  }
+
+  function download(country: string): void {
     const hasList = store.counts().titles > 0;
-    begin({ country, job: 'download', replace: hasList, incomplete: state.incomplete || !hasList });
+    begin({ country, job: 'download', replace: hasList, incomplete: store.state().incomplete || !hasList });
   }
 
   function mayGoOn({ stopped }: SyncState): boolean {
@@ -274,7 +282,7 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
       if (running || !state.country) return;
       if (canContinue(state)) return start(state.country);
       const country = state.listCountry ?? state.country;
-      if (!state.lastRefresh || isTooOld(state.lastRefresh, now())) start(country);
+      if (!state.lastRefresh || isTooOld(state.lastRefresh, now())) download(country);
       else begin({ country, job: 'refresh', replace: false });
     },
     resume() {

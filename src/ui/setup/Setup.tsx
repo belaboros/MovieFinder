@@ -19,8 +19,9 @@ interface Props {
   status: SyncStatus;
   preferences: Preferences;
   onChange: ChangePreferences;
-  /** Called once, when the setup appears. */
   onBegin(): void;
+  /** The first titles have arrived. */
+  onEnd(): void;
 }
 
 function TooFewRequests({ left }: { left: number }) {
@@ -33,14 +34,17 @@ function TooFewRequests({ left }: { left: number }) {
 }
 
 /** Shown until the first titles have arrived. */
-export function Setup({ status, preferences, onChange, onBegin }: Props) {
+export function Setup({ status, preferences, onChange, onBegin, onEnd }: Props) {
   const [chosen, setChosen] = useState(0);
   const [country, setCountry] = useState('');
   const step = status.country ? DOWNLOAD : chosen;
   const heading = useRef<HTMLHeadingElement>(null);
   // Otherwise the keyboard would start again at the top of the window after each step.
   useEffect(() => heading.current?.focus(), [step]);
-  useEffect(onBegin, [onBegin]);
+  useEffect(() => {
+    onBegin();
+    return onEnd;
+  }, [onBegin, onEnd]);
 
   const onBack = () => setChosen(step - 1);
   const onNext = () => setChosen(step + 1);

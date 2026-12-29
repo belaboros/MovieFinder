@@ -89,6 +89,13 @@ export function connect({ folder, addresses, onStatus, openInBrowser }: Options)
 
   const services = clients(savedKey);
   const sync = createSync({ ...services, store, now, onStatus, log });
+  const posters = createPosters({
+    folder: join(folder, 'posters'),
+    addressOf: (id) => store.title(id)?.poster ?? null,
+    fetch,
+    now,
+    origin: addresses.posterOrigin,
+  });
   /** These requests count as well, so the window gets the new number of free requests. */
   const counted = <T>(answer: Promise<T>) => answer.finally(() => onStatus(sync.status()));
   const commands = [
@@ -97,16 +104,9 @@ export function connect({ folder, addresses, onStatus, openInBrowser }: Options)
       checkKey: (service, key) => counted(clients(async () => key)[service].checkKey()),
       countries: () => counted(services.catalogue.countries()),
     }),
-    ...movieDataCommands({ sync, store }),
+    ...movieDataCommands({ sync, store, posters }),
     ...myDataCommands(store),
     ...pageCommands(openInBrowser, store),
   ];
-  const posters = createPosters({
-    folder: join(folder, 'posters'),
-    addressOf: (id) => store.title(id)?.poster ?? null,
-    fetch,
-    now,
-    origin: addresses.posterOrigin,
-  });
   return { commands, sync, posters, close: () => store.close() };
 }

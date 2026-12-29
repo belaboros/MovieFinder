@@ -43,8 +43,8 @@ export function posterTitle(url: string): string | undefined {
   return host === 'moviefinder' && id ? decodeURIComponent(id) : undefined;
 }
 
-async function servePoster(titleId: string, posters: Pick<Posters, 'get'>, signal: AbortSignal): Promise<Response> {
-  const poster = await posters.get(titleId, signal);
+async function servePoster(titleId: string, posters: Pick<Posters, 'get'>): Promise<Response> {
+  const poster = await posters.get(titleId);
   if (!poster) throw new Error('There is no poster');
   return new Response(poster.data, { headers: { 'content-type': poster.type, 'x-content-type-options': 'nosniff' } });
 }
@@ -54,7 +54,7 @@ export function servePages(posters: Pick<Posters, 'get'>): void {
   protocol.handle(SCHEME, async (request) => {
     try {
       const titleId = posterTitle(request.url);
-      if (titleId) return await servePoster(titleId, posters, request.signal);
+      if (titleId) return await servePoster(titleId, posters);
       const file = pageFile(request.url);
       if (!file) throw new Error('Outside the packaged pages');
       const type = TYPES[extname(file)] ?? 'application/octet-stream';

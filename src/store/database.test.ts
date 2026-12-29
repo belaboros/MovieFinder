@@ -282,6 +282,62 @@ test('writes the second copy a second after a change', () => {
   }
 });
 
+test('takes over what is newer in the second copy at each start', () => {
+  const store = withTwo();
+  store.saveEntry('1', watchlisted);
+  store.close();
+  const copy = JSON.parse(readFileSync(copyFile(), 'utf8'));
+  copy.entries[0] = { ...copy.entries[0], watched: true, changed: '2026-12-29T13:00:00Z' };
+  copy.entries.push({ ...copy.entries[0], id: '2', changed: '2026-12-29T13:00:00Z' });
+  writeFileSync(copyFile(), JSON.stringify(copy));
+  expect(['1', '2'].map((id) => open().entry(id).watched)).toEqual([true, true]);
+  copy.entries[0] = { ...copy.entries[0], watched: false, changed: '2026-12-29T11:00:00Z' };
+  writeFileSync(copyFile(), JSON.stringify(copy));
+  expect(open().entry('1').watched).toBe(true);
+});
+
+test('an interrupted restore is repeated at the next start', () => {
+  const store = withTwo();
+  store.saveEntry('1', watchlisted);
+  store.close();
+  writeFileSync(file, 'not a database');
+  const good = readFileSync(copyFile(), 'utf8');
+  const save = vi.spyOn(DatabaseSync.prototype, 'prepare').mockImplementationOnce(() => {
+    throw new Error('disk full');
+  });
+  expect(open).toThrow('disk full');
+  save.mockRestore();
+  expect(readFileSync(copyFile(), 'utf8')).toBe(good);
+  expect(open().entry('1')).toEqual(watchlisted);
+});
+
+test('writes a missing second copy after the start', () => {
+  const store = withTwo();
+  store.saveEntry('1', watchlisted); // Ends without close(), as in a crash.
+  open().close();
+  expect(JSON.parse(readFileSync(copyFile(), 'utf8')).entries).toMatchObject([{ id: '1', onWatchlist: true }]);
+});
+
+test('a change is in the file before the answer', () => {
+  const store = withTwo();
+  store.saveEntry('1', watchlisted);
+  const other = new DatabaseSync(file, { readOnly: true });
+  expect(other.prepare('SELECT on_watchlist FROM entries').all()).toEqual([{ on_watchlist: 1 }]);
+  other.close();
+});
+
+test('one bad entry in the second copy does not cost the others', () => {
+  const store = withTwo();
+  store.saveEntry('1', watchlisted);
+  store.close();
+  const copy = JSON.parse(readFileSync(copyFile(), 'utf8'));
+  copy.entries.push(null, { id: 5 });
+  writeFileSync(copyFile(), JSON.stringify(copy));
+  writeFileSync(file, 'not a database');
+  expect(open().entry('1')).toEqual(watchlisted);
+  expect(readdirSync(join(file, '..')).some((name) => name.startsWith('my-data-damaged-'))).toBe(true);
+});
+
 test('sets a damaged second copy aside and starts', () => {
   writeFileSync(copyFile(), '{"version": 1, "entries": [{}]}');
   open().close();

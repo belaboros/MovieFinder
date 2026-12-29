@@ -192,6 +192,16 @@ test('Details show description, five scores and my rating', async () => {
   await expect(card('Alpha').getByRole('button', { name: /Show details/ })).toBeFocused();
 });
 
+test('Blacklisting with the keyboard goes on at the next title, and Undo comes back', async () => {
+  const describe = () => running.window.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? '');
+  await mark('Alpha', 'on blacklist').focus();
+  await running.window.keyboard.press('Enter');
+  await expect.poll(describe).toMatch(/^Beta,.*Show details$/);
+  await change().getByRole('button', { name: 'Undo' }).focus();
+  await running.window.keyboard.press('Enter');
+  await expect.poll(describe).toMatch(/^Alpha,.*Show details$/);
+});
+
 test('MDBList is credited in the details too', async () => {
   await expect(running.window.getByRole('button', { name: 'Data via MDBList' })).toBeVisible();
   await openDetails('Alpha');

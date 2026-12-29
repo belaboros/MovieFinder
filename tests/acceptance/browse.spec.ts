@@ -152,6 +152,39 @@ test('RUN-3: quick scrolling skips posters', async () => {
   expect(service.requests.length).toBeLessThan(100);
 });
 
+test('Posters that have left the view are not downloaded', async () => {
+  const release = service.hold('/posters/', () => true);
+  const window = await start(Array.from({ length: 3000 }, (_, i) => ({ poster: `${service.catalogueUrl}/posters/${i + 1}.png` })));
+  for (const part of [0.2, 0.4, 0.6, 0.8, 1]) {
+    await window.evaluate((at) => document.querySelector('main')!.scrollTo(0, document.querySelector('main')!.scrollHeight * at), part);
+    await window.waitForTimeout(250); // Longer than the wait before a poster is asked for.
+  }
+  release();
+  const drawn = window.locator('.card img');
+  await expect.poll(async () => (await pictures(window)).every(({ there }) => there)).toBe(true);
+  expect(service.requests.length).toBeLessThanOrEqual((await drawn.count()) + 6);
+});
+
+test('The opened title stays in view, and gets the focus back', async () => {
+  const window = await start(Array.from({ length: 1000 }, () => ({})));
+  await running.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(1360, 900));
+  await window.getByLabel('Sort by').selectOption('Title');
+  await window.evaluate(() => document.querySelector('main')!.scrollTo(0, 20_000));
+  const id = await window.evaluate(async () => {
+    await new Promise((done) => setTimeout(done, 200));
+    const seen = [...document.querySelectorAll('.card-poster')].filter((one) => one.getBoundingClientRect().top > 100);
+    return seen[0]!.id;
+  });
+  const card = window.locator(`#${id}`);
+  const top = (await card.boundingBox())!.y;
+  await card.click();
+  await expect(window.getByRole('complementary', { name: 'Title details' })).toBeVisible();
+  await expect.poll(async () => Math.abs(((await card.boundingBox())?.y ?? 1e6) - top)).toBeLessThan(3);
+  await window.keyboard.press('Escape');
+  await expect(card).toBeFocused();
+  await expect.poll(async () => Math.abs(((await card.boundingBox())?.y ?? 1e6) - top)).toBeLessThan(3);
+});
+
 test('RUN-4: works with the keyboard and at 800 × 600', async () => {
   const window = await start();
   await running.app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.setContentSize(800, 600));

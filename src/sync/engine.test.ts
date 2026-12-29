@@ -287,6 +287,53 @@ test('changing the country keeps my entries, and shows the new list only when it
   expect(store.entry(first!.id)).toMatchObject({ watched: true, rating: 3 });
 });
 
+test('a country with a much smaller list replaces the old one, and nothing is called new', async () => {
+  const sync = await downloaded();
+  service.elsewhere.at = inventTitles(10).concat(added('900'));
+  sync.start('at');
+  await sync.idle();
+  expect(sync.status()).toMatchObject({ state: 'ready', country: 'at', newTitles: 0, error: null });
+  expect(store.list()).toHaveLength(11);
+  expect(store.list().some(({ isNew }) => isNew)).toBe(false);
+});
+
+test('a much smaller list for the same country is refused', async () => {
+  const sync = await downloaded();
+  later = 32 * DAY;
+  service.elsewhere.nl = inventTitles(10);
+  sync.refresh();
+  await sync.idle();
+  expect(sync.status()).toMatchObject({ state: 'stopped', error: { reason: 'data' } });
+  expect(store.list()).toHaveLength(68);
+});
+
+test('going back to a half downloaded country needs no request, and says that it is incomplete', async () => {
+  const sync = await begin();
+  service.fail({ path: SEARCH, status: 403, after: 2 });
+  sync.start('nl');
+  await sync.idle();
+  sync.start('at');
+  await sync.idle();
+  service.requests.length = 0;
+  sync.start('nl');
+  await sync.idle();
+  expect(service.requests).toEqual([]);
+  expect(sync.status()).toMatchObject({ country: 'nl', loadingCountry: null, incomplete: true, needsFullDownload: true });
+});
+
+test('downloads everything when the user asks for it after an unfinished change of country', async () => {
+  const sync = await downloaded();
+  service.fail({ path: SEARCH, status: 200, answer: { shows: [], hasMore: false }, times: 2 });
+  sync.start('at');
+  await sync.idle();
+  later = 32 * DAY;
+  service.requests.length = 0;
+  sync.refresh();
+  await sync.idle();
+  expect(pagesAskedFor().length).toBeGreaterThan(2);
+  expect(sync.status()).toMatchObject({ state: 'ready', country: 'nl', tooOld: false });
+});
+
 test('a failed download for another country does not mix two lists', async () => {
   const sync = await downloaded();
   service.fail({ path: SEARCH, status: 200, answer: { shows: [], hasMore: false }, times: 2 });

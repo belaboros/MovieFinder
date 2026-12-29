@@ -24,31 +24,35 @@ export function App() {
   const { toast, setToast, closeToast, changeEntry } = useEntries(showEntry);
   const notSaved = useCallback((error: Error) => setToast({ text: `The change was not saved: ${error.message}` }), [setToast]);
   const [preferences, changePreferences] = usePreferences(notSaved);
-  // Shown as soon as the first titles have replaced the setup.
   const beginSetup = useCallback(() => {
     window.movieFinder.reportView({ ...START, shown: 0 });
     dispatch({ type: 'set_filters', filters: { mine: true } });
-    setToast({ text: 'Your first titles are here. They match your preferences.' });
-  }, [setToast]);
+  }, []);
+  const endSetup = useCallback(
+    () => setToast({ text: 'Your first titles are here. They match your preferences.' }),
+    [setToast],
+  );
 
   useEffect(() => window.movieFinder.onViewAction(dispatch), []);
 
   if (!status || !titles || !preferences) return null;
-  if (!titles.length && status.lastRefresh === null) {
-    return <Setup status={status} preferences={preferences} onChange={changePreferences} onBegin={beginSetup} />;
-  }
+  const isSetup = !titles.length && status.lastRefresh === null;
   return (
     <>
-      <Library
-        version={version}
-        status={status}
-        titles={titles}
-        preferences={preferences}
-        chosen={chosen}
-        onAction={dispatch}
-        onChange={changeEntry}
-        onPreferences={changePreferences}
-      />
+      {isSetup ? (
+        <Setup status={status} preferences={preferences} onChange={changePreferences} onBegin={beginSetup} onEnd={endSetup} />
+      ) : (
+        <Library
+          version={version}
+          status={status}
+          titles={titles}
+          preferences={preferences}
+          chosen={chosen}
+          onAction={dispatch}
+          onChange={changeEntry}
+          onPreferences={changePreferences}
+        />
+      )}
       <Toast message={toast} onClose={closeToast} />
     </>
   );

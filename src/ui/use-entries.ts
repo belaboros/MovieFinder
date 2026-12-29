@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { Entry, EntryChange, Mark } from '../domain/entry.ts';
 import type { ListedTitle } from '../domain/title-list.ts';
+import { focusCard, isFocusLost } from './browse/focus.ts';
 import { call } from './call.ts';
 import type { ToastMessage } from './Toast.tsx';
 
@@ -29,6 +30,7 @@ export function useEntries(showEntry: (id: string, entry: Entry) => void) {
         call<{ after: Entry }>('restore_entry', { id: title.id, entry: before }).then(({ after }) => {
           showEntry(title.id, after);
           setToast(null);
+          if (isFocusLost()) focusCard(title.id);
         }, failed);
       };
       call<{ before: Entry; after: Entry }>('change_entry', { id: title.id, change }).then(({ before, after }) => {

@@ -1,6 +1,7 @@
 import { existsSync, renameSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { isDeepStrictEqual } from 'node:util';
 import type { Store, SyncState, TitleDetails } from '../domain/services.ts';
 import type { ListedTitle } from '../domain/title-list.ts';
 import type { Title } from '../domain/title.ts';
@@ -39,21 +40,15 @@ function update(db: DatabaseSync, version: number): void {
   db.exec(`BEGIN; ${STEPS.slice(version).join('')} PRAGMA user_version = ${STEPS.length}; COMMIT`);
 }
 
-interface Opened {
-  db: DatabaseSync;
-  /** There was no database yet, or it was damaged. */
-  isNew: boolean;
-}
-
-function open(file: string): Opened {
+function open(file: string): DatabaseSync {
   const db = new DatabaseSync(file);
   try {
     const version = Number(db.prepare('PRAGMA user_version').get()?.user_version);
     if (version > STEPS.length) throw new Error('This data was saved by a newer version of MovieFinder');
     if (db.prepare('PRAGMA quick_check(1)').get()?.quick_check !== 'ok') throw Object.assign(new Error(), { errcode: 11 });
-    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL');
+    db.exec('PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL');
     update(db, version);
-    return { db, isNew: version === 0 };
+    return db;
   } catch (error) {
     db.close();
     throw error;
@@ -65,7 +60,7 @@ function setAside(file: string, time: Date): void {
   for (const end of ['', '-wal', '-shm']) if (existsSync(file + end)) renameSync(file + end, target + end);
 }
 
-function openOrStartAgain(file: string, now: () => Date): Opened {
+function openOrStartAgain(file: string, now: () => Date): DatabaseSync {
   try {
     return open(file);
   } catch (error) {
@@ -104,22 +99,28 @@ const LIST = `
 /** Writes the second copy shortly after a change, so that several quick changes are written once. */
 function copyLater(copy: SecondCopy, data: () => ReturnType<MyTables['everything']>, log: (text: string) => void) {
   let waiting: NodeJS.Timeout | undefined;
+  let isOld = false;
   function writeNow(): void {
-    if (!waiting) return;
     clearTimeout(waiting);
     waiting = undefined;
+    if (!isOld) return;
     try {
       copy.write(data());
+      isOld = false;
     } catch (error) {
       log(`The second copy of my data could not be written: ${(error as Error).message}`);
     }
   }
-  return { soon: () => void (waiting ??= setTimeout(writeNow, 1000).unref()), now: writeNow };
+  function soon(): void {
+    isOld = true;
+    waiting ??= setTimeout(writeNow, 1000).unref();
+  }
+  return { soon, now: writeNow };
 }
 
 /** The movie data and my data on this Mac. A damaged file is set aside, never deleted. */
 export function openStore(file: string, now: () => Date, log: (text: string) => void = () => {}): Store {
-  const { db, isNew } = openOrStartAgain(file, now);
+  const db = openOrStartAgain(file, now);
   const mine = myTables(db);
   const secondCopy = createSecondCopy(join(dirname(file), 'my-data.json'), now);
   const copy = copyLater(secondCopy, () => mine.everything(state().country), log);
@@ -151,16 +152,26 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
 
   const IS_ADDED = `s.offer <> 'gone' AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.id = s.id AND t.offer <> 'gone')`;
 
+  /**
+   * Takes what is newer in the second copy, which is everything after a damaged database.
+   * It runs at each start, so an interrupted attempt is repeated before the copy is written again.
+   */
   function restore(): void {
     const saved = secondCopy.read();
-    if (!saved) return;
+    const known = mine.everything(state().country);
+    if (isDeepStrictEqual(saved, known)) return;
+    const times = new Map(known.entries.map(({ id, changed }) => [id, changed]));
+    const newer = saved?.entries.filter(({ id, changed }) => changed > (times.get(id) ?? '')) ?? [];
     inOneStep(() => {
-      saved.entries.forEach(mine.saveEntry);
-      if (saved.preferencesChanged) mine.savePreferences(saved.preferences, saved.preferencesChanged);
+      newer.forEach(mine.saveEntry);
+      if (saved && (saved.preferencesChanged ?? '') > (known.preferencesChanged ?? '')) {
+        mine.savePreferences(saved.preferences, saved.preferencesChanged);
+      }
     });
-    log(`Restored ${saved.entries.length} entries from the second copy of my data`);
+    if (newer.length) log(`Restored ${newer.length} entries from the second copy of my data`);
+    copy.soon();
   }
-  if (isNew) restore();
+  restore();
 
   return {
     state,

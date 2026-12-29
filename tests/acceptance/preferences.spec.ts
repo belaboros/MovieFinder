@@ -130,6 +130,20 @@ test('Setup asks for taste and scores', async () => {
   await expect(window.getByText(/^Drama\. At least .* and Metacritic 60\.$/)).toBeVisible();
 });
 
+test('Preferences that cannot be saved go back, with a message', async () => {
+  const window = await start();
+  await running.app.evaluate(({ ipcMain }) => {
+    const channel = 'moviefinder:invoke';
+    const handlers = (ipcMain as unknown as { _invokeHandlers: Map<string, (...all: unknown[]) => unknown> })._invokeHandlers;
+    const usual = handlers.get(channel)!;
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, name, input) => (name === 'save_preferences' ? { ok: false, error: 'the disk is full' } : usual(event, name, input)));
+  });
+  await window.getByRole('button', { name: 'Comedy' }).click();
+  await expect(window.getByRole('status', { name: 'Last change' })).toContainText('not saved: the disk is full');
+  await expect(window.getByRole('button', { name: 'Comedy' })).toHaveAttribute('aria-pressed', 'false');
+});
+
 async function changeToAustria(window: Page) {
   await open(window, 'Change country');
   await country(window).getByLabel('Home country').selectOption('Austria');

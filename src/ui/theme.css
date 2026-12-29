@@ -105,6 +105,7 @@ nav {
   outline: none;
 }
 .main {
+  overflow-anchor: none;
   position: relative;
   flex: 1;
   min-width: 0;

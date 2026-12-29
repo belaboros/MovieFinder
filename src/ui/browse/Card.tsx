@@ -4,9 +4,8 @@ import type { Mark } from '../../domain/entry.ts';
 import type { ListedTitle } from '../../domain/title-list.ts';
 import { kindLabel, OFFERS } from '../texts.ts';
 import type { ChangeEntry } from '../use-entries.ts';
+import { cardId } from './focus.ts';
 import { Poster } from './Poster.tsx';
-
-export const cardId = (id: string) => `card-${id}`;
 
 interface Props {
   item: Prepared;

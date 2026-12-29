@@ -34,7 +34,7 @@ function setUp(keys: Partial<Record<ServiceId, string>> = {}) {
   const openInBrowser = vi.fn(async () => {});
   const registry = createRegistry([
     ...serviceCommands({ secrets, checkKey, countries: async () => [{ code: 'nl', name: 'Netherlands' }] }),
-    ...movieDataCommands({ sync: sync as unknown as Sync, store }),
+    ...movieDataCommands({ sync: sync as unknown as Sync, store, posters: { skip: vi.fn() } }),
     ...myDataCommands(store),
     ...pageCommands(openInBrowser, store),
   ]);
@@ -86,6 +86,7 @@ test('no answer contains a key', async () => {
     open_page: { page: 'mdblist' },
     open_title_page: { id: '1', site: 'imdb' },
     get_title: { id: '1' },
+    skip_poster: { id: '1' },
     change_entry: { id: '1', change: { rating: 5 } },
     restore_entry: { id: '1', entry: NO_ENTRY },
     save_preferences: FIRST_PREFERENCES,

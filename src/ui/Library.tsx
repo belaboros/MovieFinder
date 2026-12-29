@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import type { ViewAction } from '../bridge/contract.ts';
 import { browse, NO_FILTERS, prepare, sizes } from '../domain/browse.ts';
 import type { Preferences } from '../domain/preferences.ts';
@@ -6,8 +6,8 @@ import type { SyncStatus } from '../domain/sync-status.ts';
 import type { ListedTitle } from '../domain/title-list.ts';
 import { findView } from '../domain/views.ts';
 import { Browse } from './browse/Browse.tsx';
-import { cardId } from './browse/Card.tsx';
 import { Details } from './browse/Details.tsx';
+import { focusCard } from './browse/focus.ts';
 import { useBrowse, useYears } from './browse/use-browse.ts';
 import { PreferencesView } from './preferences/Preferences.tsx';
 import { Sidebar } from './Sidebar.tsx';
@@ -48,12 +48,14 @@ function PreferencesScreen({ status, titles, preferences, chosen, onAction, onPr
 }
 
 /** Closes the details with Escape, and brings the keyboard back to the title. */
-function useClose(open: string | null, scroller: RefObject<HTMLElement | null>, onAction: Props['onAction']): () => void {
-  const close = useCallback(() => {
-    onAction({ type: 'open_title', id: null });
-    const card = open === null ? null : document.getElementById(cardId(open));
-    (card ?? scroller.current)?.focus();
-  }, [open, scroller, onAction]);
+function useDetails({ open, view }: Chosen, onAction: Props['onAction']): () => void {
+  const last = useRef({ open, view });
+  useEffect(() => {
+    const before = last.current;
+    last.current = { open, view };
+    if (open === null && before.open !== null && before.view === view) focusCard(before.open);
+  }, [open, view]);
+  const close = useCallback(() => onAction({ type: 'open_title', id: null }), [onAction]);
   useEffect(() => {
     if (open === null) return;
     const onKey = (event: KeyboardEvent) => {
@@ -73,7 +75,7 @@ export function Library(props: Props) {
   const years = useYears(titles);
   const { hideBlacklisted } = chosen.filters;
   const numbers = useMemo(() => sizes(titles, hideBlacklisted), [titles, hideBlacklisted]);
-  const close = useClose(chosen.open, scroller, onAction);
+  const close = useDetails(chosen, onAction);
   const view = findView(chosen.view);
   const opened = chosen.open === null ? undefined : titles.find(({ id }) => id === chosen.open);
 
