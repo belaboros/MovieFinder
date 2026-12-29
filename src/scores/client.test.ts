@@ -5,8 +5,9 @@ import { toTitleScores } from './parse.ts';
 let service: StandIn;
 const onRequest = vi.fn();
 const onKeywords = vi.fn();
+const onProblem = vi.fn();
 const client = (key = KEYS.scores) =>
-  createScores({ key: async () => key, onRequest, onKeywords, fetch, wait: async () => {}, baseUrl: service.scoresUrl });
+  createScores({ key: async () => key, onRequest, onKeywords, onProblem, fetch, wait: async () => {}, baseUrl: service.scoresUrl });
 
 beforeEach(async () => {
   service = await startStandIn();

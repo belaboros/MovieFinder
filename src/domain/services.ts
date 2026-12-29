@@ -5,8 +5,8 @@ import type { Kind, Title, TitleRow, TitleScores } from './title.ts';
 /** One page of an answer. `next` is the position of the following page. */
 export interface Page<T> {
   items: T[];
-  /** Titles that could not be read. */
-  skipped: number;
+  /** What could not be read, with the id when that is known. */
+  skipped: { id: string | null; problem: string }[];
   next: string | null;
 }
 
@@ -54,7 +54,15 @@ export interface SyncState {
   incomplete: boolean;
   read: number;
   skipped: number;
+  /** Pages read by this job. */
+  pages: number;
+  /** `read` and `skipped` when the phase began, in case it has to start again. */
+  phaseStart: { read: number; skipped: number };
+  /** The service refused a position, so the phase was started again. That happens once per job. */
+  restarted: boolean;
   newTitles: number;
+  /** The country of the visible list. A download for another country may be running. */
+  listCountry: string | null;
   /** The finished download replaces the old list, instead of adding to it. */
   replace: boolean;
   /** Why the last job ended early, and when. */
@@ -65,11 +73,12 @@ export interface Store {
   state(): SyncState;
   saveState(change: Partial<SyncState>): void;
   /** Keeps titles aside, and saves the position in the same transaction. */
-  savePage(titles: Title[], change: Partial<SyncState>): void;
-  /** Makes the titles that were kept aside visible, all at once. "replace" also marks the others as gone. */
+  savePage(titles: Title[], change: Partial<SyncState>, unreadable?: string[]): void;
+  /** Makes the titles that were kept aside visible, all at once. "replace" also marks the others as gone, except the unreadable ones. */
   publish(mode: 'add' | 'replace', options: { markNew: boolean; state?: Partial<SyncState> }): { added: number };
   /** Forgets what an earlier job had kept aside, and starts with the given position. */
   startJob(state: Partial<SyncState>): void;
+  counts(): { staging: number; titles: number };
   tmdbIds(kind: Kind, from: 'staging' | 'titles'): number[];
   saveScores(scores: TitleScores[]): void;
   removeExpiredScores(): number;

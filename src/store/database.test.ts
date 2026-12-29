@@ -98,6 +98,16 @@ test('"replace" marks missing titles as gone and does not delete them', () => {
   expect(all.map((row) => ({ ...row }))).toEqual([{ id: '1', offer: 'gone' }, { id: '2', offer: 'included' }]);
 });
 
+test('"replace" keeps titles that could not be read', () => {
+  const store = open();
+  store.savePage([title('1'), title('2'), title('3')], {});
+  store.publish('add', { markNew: false });
+  store.savePage([title('2')], {}, ['1']);
+  expect(store.counts()).toEqual({ staging: 1, titles: 3 });
+  store.publish('replace', { markNew: true });
+  expect(names(store)).toEqual(['Title 1', 'Title 2']);
+});
+
 test('sorts names without regard to case, with accents in their place', () => {
   const store = open();
   store.savePage(['Zulu', 'élan', 'Echo', 'alpha', 'Title 10', 'Title 9'].map((name, i) => title(String(i + 1), { name })), {});

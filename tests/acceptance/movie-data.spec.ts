@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
+import { openStore } from '../../src/store/database.ts';
 import { KEYS, startStandIn, type StandIn } from '../stand-in/server.ts';
 import { fillStore, launchApp, newUserData, standInEnv, type Launched } from './launch.ts';
 
@@ -86,6 +87,37 @@ test('P-25: a wrong key is explained', async () => {
   await expect(region.getByRole('alert')).toHaveText('MDBList refused the key');
   await expect(region.getByLabel('MDBList key')).toHaveAttribute('type', 'password');
   await expect(window.getByRole('button', { name: 'Continue' })).toBeDisabled();
+});
+
+test('P-25: a key that is refused during the download can be repaired', async () => {
+  putKeys(KEYS);
+  service.fail({ path: '/shows/search/filters', status: 403, times: 1 });
+  const window = await launch();
+  await startDownload(window);
+  await expect(window.getByRole('main').getByRole('alert')).toHaveText('Streaming Availability refused the key');
+  await window.getByRole('region', { name: 'Streaming Availability' }).getByRole('button', { name: 'Change key' }).click();
+  await type(window, 'Streaming Availability', KEYS.catalogue);
+  await window.getByRole('button', { name: 'Continue download' }).click();
+  await expect(window.getByText('68 titles')).toBeVisible();
+});
+
+test('DATA-8: a refused key leads to the keys in Preferences', async () => {
+  putKeys({ catalogue: 'old-key-123', scores: KEYS.scores });
+  fillStore(userData);
+  const window = await launch();
+  await window.getByRole('button', { name: 'Refresh movie data' }).click();
+  await window.getByRole('button', { name: 'Look at the keys' }).click();
+  await expect(window.getByRole('region', { name: 'Streaming Availability' })).toContainText('refused the key');
+});
+
+test('P-4: too few free requests are announced before a download', async () => {
+  putKeys(KEYS);
+  const store = openStore(join(userData, 'moviefinder.db'), () => new Date());
+  for (let i = 0; i < 500; i++) store.countRequest('catalogue');
+  store.close();
+  const window = await launch();
+  await window.getByRole('button', { name: 'Continue' }).click();
+  await expect(window.getByText(/you have (500|49\d) left this month/)).toBeVisible();
 });
 
 test('DATA-6: included titles come first', async () => {

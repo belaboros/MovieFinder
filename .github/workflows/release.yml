@@ -34,7 +34,8 @@ jobs:
           test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
 
-  checks:
+  # Not called "checks": when it is skipped on a pull request, it would count as the required check of that name.
+  all-tests:
     if: github.event_name != 'pull_request'
     uses: ./.github/workflows/ci.yml
 
@@ -70,7 +71,7 @@ jobs:
 
   publish:
     if: github.event_name == 'push'
-    needs: [tag, checks, package]
+    needs: [tag, all-tests, package]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

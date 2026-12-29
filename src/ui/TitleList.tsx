@@ -71,6 +71,7 @@ function Notices({ status }: { status: SyncStatus }) {
     <>
       {status.incomplete && <p className="notice">Movie list incomplete</p>}
       {status.scoresExpired && <p className="notice">Scores have expired. Refresh to renew</p>}
+      {status.scoresMissing && !status.scoresExpired && <p className="notice">Some scores are missing. Refresh to get them</p>}
     </>
   );
 }

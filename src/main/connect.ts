@@ -46,6 +46,7 @@ function remembering(secrets: Secrets): Secrets {
 export function connect({ folder, addresses, onStatus, openInBrowser }: Options): { commands: AnyCommand[]; sync: Sync } {
   const now = () => new Date();
   const store = openStore(join(folder, 'moviefinder.db'), now);
+  const log = createLog(join(folder, 'moviefinder.log'));
   const secrets = remembering(createKeychain({ tool: addresses.securityTool }));
 
   function clients(keyOf: (service: ServiceId) => Promise<string>) {
@@ -61,19 +62,22 @@ export function connect({ folder, addresses, onStatus, openInBrowser }: Options)
       key: () => keyOf('scores'),
       onRequest: () => store.countRequest('scores'),
       onKeywords: (counts) => store.saveKeywordCounts(counts),
+      onProblem: log,
       baseUrl: addresses.scoresUrl,
     });
     return { catalogue, scores };
   }
 
   async function savedKey(service: ServiceId): Promise<string> {
-    const key = await secrets.read(service);
-    if (key === null) throw new ServiceError(service, 'key');
+    const key = await secrets.read(service).catch((error: Error) => {
+      throw new ServiceError(service, 'keychain', error.message);
+    });
+    if (key === null) throw new ServiceError(service, 'keychain', 'there is no key');
     return key;
   }
 
   const services = clients(savedKey);
-  const sync = createSync({ ...services, store, now, onStatus, log: createLog(join(folder, 'moviefinder.log')) });
+  const sync = createSync({ ...services, store, now, onStatus, log });
   const commands = [
     ...serviceCommands({
       secrets,

@@ -32,7 +32,7 @@ export function Setup({ status }: { status: SyncStatus }) {
           {step === 0 ? 'Welcome to MovieFinder' : STEPS[step]}
         </h1>
         {step === 0 && <ConnectStep onNext={() => setChosen(1)} />}
-        {step === 1 && <CountryStep onBack={() => setChosen(0)} />}
+        {step === 1 && <CountryStep requestsLeft={status.requestsLeft} onBack={() => setChosen(0)} />}
         {step === 2 && <DownloadStep status={status} />}
       </main>
     </div>

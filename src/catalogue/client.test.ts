@@ -60,7 +60,7 @@ test('reads titles to rent or buy, page by page', async () => {
 test('leaves out a title that it cannot read, and counts it', async () => {
   service.titles[0]!.name = null;
   const page = await catalogue().titles('nl', 'included', null);
-  expect(page.skipped).toBe(1);
+  expect(page.skipped).toEqual([{ id: '1', problem: 'title: invalid_type' }]);
   expect(page.items).toHaveLength(19);
 });
 

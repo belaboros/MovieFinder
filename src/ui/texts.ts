@@ -1,4 +1,4 @@
-import type { Step } from '../domain/sync-status.ts';
+import type { Step, SyncStatus } from '../domain/sync-status.ts';
 
 export const count = (n: number, noun: string) => `${n.toLocaleString('en')} ${noun}${n === 1 ? '' : 's'}`;
 
@@ -21,3 +21,9 @@ export const stepText = (step: Step | null) => (step ? STEPS[step] : 'Starting')
 
 export const countryName = (code: string) =>
   new Intl.DisplayNames(['en'], { type: 'region' }).of(code.toUpperCase()) ?? code;
+
+/** About how many requests a full download takes, for the store of one country. */
+export const FULL_DOWNLOAD = 600;
+
+/** The user has to look at the keys before the job can go on. */
+export const needsKey = ({ error }: SyncStatus) => error?.reason === 'key' || error?.reason === 'keychain';

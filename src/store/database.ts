@@ -18,6 +18,10 @@ const NOTHING_YET: SyncState = {
   incomplete: false,
   read: 0,
   skipped: 0,
+  pages: 0,
+  phaseStart: { read: 0, skipped: 0 },
+  restarted: false,
+  listCountry: null,
   newTitles: 0,
   replace: false,
   stopped: null,
@@ -107,16 +111,21 @@ export function openStore(file: string, now: () => Date): Store {
   return {
     state,
     saveState,
-    savePage: (titles, change) =>
+    savePage: (titles, change, unreadable = []) =>
       inOneStep(() => {
         titles.forEach(stage);
+        const note = db.prepare('INSERT OR IGNORE INTO unreadable VALUES (?)');
+        for (const id of unreadable) note.run(id);
         saveState(change);
       }),
     publish: (mode, { markNew, state: change = {} }) =>
       inOneStep(() => {
         const added = db.prepare(`SELECT id FROM staging s WHERE ${IS_ADDED}`).all();
         db.exec('UPDATE titles SET is_new = 0 WHERE is_new = 1');
-        if (mode === 'replace') db.exec("UPDATE titles SET offer = 'gone' WHERE id NOT IN (SELECT id FROM staging)");
+        if (mode === 'replace') {
+          db.exec(`UPDATE titles SET offer = 'gone'
+            WHERE id NOT IN (SELECT id FROM staging) AND id NOT IN (SELECT id FROM unreadable)`);
+        }
         db.prepare(
           `INSERT INTO titles (${COLUMNS}, first_seen)
            SELECT ${COLUMNS}, ? FROM staging WHERE offer <> 'gone' OR id IN (SELECT id FROM titles)
@@ -126,15 +135,21 @@ export function openStore(file: string, now: () => Date): Store {
         ).run(now().toISOString());
         const mark = db.prepare('UPDATE titles SET is_new = 1 WHERE id = ?');
         if (markNew) for (const row of added) mark.run(String(row.id));
-        db.exec('DELETE FROM staging');
+        db.exec('DELETE FROM staging; DELETE FROM unreadable');
         saveState(change);
         return { added: added.length };
       }),
     startJob: (change) =>
       inOneStep(() => {
-        db.exec('DELETE FROM staging; DELETE FROM keywords');
+        db.exec('DELETE FROM staging; DELETE FROM unreadable; DELETE FROM keywords');
         saveState(change);
       }),
+    counts() {
+      const row = db
+        .prepare("SELECT (SELECT count(*) FROM staging) AS staging, (SELECT count(*) FROM titles WHERE offer <> 'gone') AS titles")
+        .get();
+      return { staging: Number(row?.staging), titles: Number(row?.titles) };
+    },
     tmdbIds: (kind, from) =>
       db
         .prepare(`SELECT DISTINCT tmdb_id FROM ${from} WHERE kind = ? AND tmdb_id IS NOT NULL AND offer <> 'gone' ORDER BY tmdb_id`)

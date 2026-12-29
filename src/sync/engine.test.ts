@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { inventTitles, KEYS, startStandIn, type StandIn, type StandInTitle } from '../../tests/stand-in/server.ts';
 import { createCatalogue } from '../catalogue/client.ts';
 import type { Store } from '../domain/services.ts';
+import { ServiceError } from '../domain/request.ts';
 import type { SyncStatus } from '../domain/sync-status.ts';
 import { createScores } from '../scores/client.ts';
 import { openStore } from '../store/database.ts';
@@ -16,6 +17,7 @@ let store: Store;
 let seen: SyncStatus[];
 let log: string[];
 let scoresKey: string;
+let keyProblem: Error | null;
 const now = () => new Date(Date.now() + later);
 
 function open() {
@@ -23,7 +25,10 @@ function open() {
   const shared = { fetch, wait: async () => {} };
   const catalogue = createCatalogue({
     ...shared,
-    key: async () => KEYS.catalogue,
+    key: async () => {
+      if (keyProblem) throw keyProblem;
+      return KEYS.catalogue;
+    },
     onRequest: () => store.countRequest('catalogue'),
     baseUrl: service.catalogueUrl,
   });
@@ -32,6 +37,7 @@ function open() {
     key: async () => scoresKey,
     onRequest: () => store.countRequest('scores'),
     onKeywords: (counts) => store.saveKeywordCounts(counts),
+    onProblem: (text) => log.push(text),
     baseUrl: service.scoresUrl,
   });
   return createSync({ catalogue, scores, store, now, onStatus: (s) => seen.push(s), log: (line) => log.push(line) });
@@ -43,6 +49,7 @@ async function begin(titles?: StandInTitle[]) {
   seen = [];
   log = [];
   scoresKey = KEYS.scores;
+  keyProblem = null;
   return open();
 }
 async function downloaded(titles?: StandInTitle[]) {
@@ -72,7 +79,7 @@ test('downloads included titles with their scores before the rest', async () => 
   expect(store.rows()).toHaveLength(68);
   expect(store.rows().some((r) => r.isNew)).toBe(false);
   expect(sync.status()).toMatchObject({ state: 'ready', country: 'nl', job: null, incomplete: false, newTitles: 0, error: null, read: 69 });
-  expect(sync.status().requestsLeft).toBe(1000 - 2 - 3);
+  expect(sync.status().requestsLeft).toBe(1000 - ALL_PAGES);
   expect(seen.at(-1)).toEqual(sync.status());
 });
 
@@ -107,24 +114,165 @@ async function freshService() {
   service = await startStandIn();
 }
 
-test('starts a step again when its position is refused, but only once', async () => {
+const SEARCH = '/shows/search/filters';
+const STORE_PAGES = 3; // 46 titles, 20 on a page
+const ALL_PAGES = 2 + STORE_PAGES;
+
+test('tries a refused position again, then starts the step again', async () => {
   const sync = await begin();
-  service.fail({ path: '/shows/search/filters', status: 400, after: 1, times: 1 });
+  service.fail({ path: SEARCH, status: 400, after: 1, times: 1 });
   sync.start('nl');
   await sync.idle();
-  expect(sync.status().state).toBe('ready');
-  expect(store.rows()).toHaveLength(68);
+  expect(pagesAskedFor()).toHaveLength(ALL_PAGES + 1);
 
-  service.fail({ path: '/shows/search/filters', status: 400 });
-  store.saveState({ job: 'download', phase: 0, cursor: 'old' });
+  const other = await reopenEmpty();
+  service.fail({ path: SEARCH, status: 400, after: 3, times: 2 });
+  other.start('nl');
+  await other.idle();
+  expect(other.status()).toMatchObject({ state: 'ready', read: 69 });
+  expect(pagesAskedFor().slice(2)).toEqual([
+    'apple.rent start', 'apple.rent 20:1', 'apple.rent 20:1', 'apple.rent start', 'apple.rent 20:1', 'apple.rent 40:1',
+  ]);
+});
+
+/** The same service, with an empty database. */
+async function reopenEmpty() {
+  store.close();
+  await service.close();
+  return begin();
+}
+
+test('a position that stays refused does not use up the free requests', async () => {
+  const sync = await begin();
+  const isSecondStorePage = { path: SEARCH, status: 400 };
+  service.fail({ ...isSecondStorePage, after: 3, times: 2 });
+  service.fail({ ...isSecondStorePage, after: 6 });
+  sync.start('nl');
+  await sync.idle();
+  expect(sync.status()).toMatchObject({ state: 'stopped', canContinue: true, error: { reason: 'cursor' } });
+  const used = service.requests.length;
+  for (let hour = 0; hour < 5; hour++) {
+    sync.resume();
+    await sync.idle();
+  }
+  expect(service.requests).toHaveLength(used);
+  expect(store.rows()).toHaveLength(23);
+});
+
+/** Whatever goes wrong at the third page, no finished page may be asked for again. */
+const PROBLEMS: { name: string; cause: () => void; byItself: boolean; reason: string }[] = [
+  { name: 'busy', cause: () => service.fail({ path: SEARCH, status: 503, after: 3, times: 4 }), byItself: true, reason: 'busy' },
+  { name: 'cut off', cause: () => service.fail({ path: SEARCH, status: 200, cutOff: true, after: 3, times: 4 }), byItself: true, reason: 'busy' },
+  { name: 'unreadable', cause: () => service.fail({ path: SEARCH, status: 200, answer: { odd: 1 }, after: 3, times: 1 }), byItself: false, reason: 'data' },
+  { name: 'refused key', cause: () => service.fail({ path: SEARCH, status: 403, after: 3, times: 1 }), byItself: false, reason: 'key' },
+  { name: 'not found', cause: () => service.fail({ path: SEARCH, status: 404, after: 3, times: 1 }), byItself: false, reason: 'data' },
+];
+test.each(PROBLEMS)('keeps the position of a download: $name', async ({ cause, byItself, reason }) => {
+  const sync = await begin();
+  cause();
+  sync.start('nl');
+  await sync.idle();
+  expect(sync.status()).toMatchObject({ state: 'stopped', canContinue: true, needsFullDownload: false, error: { reason, service: 'catalogue' } });
+  expect(log.join('\n')).toMatch(/shows\/search\/filters.*phase 3/);
+  service.requests.length = 0;
   sync.resume();
   await sync.idle();
-  expect(sync.status()).toMatchObject({ state: 'stopped', error: { service: 'catalogue' } });
+  expect(service.requests.length > 0).toBe(byItself);
+  if (!byItself) sync.refresh(); // the button "Continue download"
+  await sync.idle();
+  expect(pagesAskedFor()).toEqual(['apple.rent 20:1', 'apple.rent 40:1']);
+  expect(sync.status()).toMatchObject({ state: 'ready', incomplete: false, read: 69 });
+  expect(store.rows()).toHaveLength(68);
+});
+
+test.each([
+  [new ServiceError('catalogue', 'keychain', 'denied'), 'keychain'],
+  [new Error('disk full'), 'internal'],
+])('keeps the position after %s', async (problem, reason) => {
+  const sync = await begin();
+  const release = service.hold(SEARCH, (r) => r.query.cursor === '20:1' && r.query.catalogs === 'apple.rent,apple.buy');
+  sync.start('nl');
+  await vi.waitFor(() => expect(store.state()).toMatchObject({ phase: 3, cursor: '20:1' }));
+  keyProblem = problem;
+  release();
+  await sync.idle();
+  expect(sync.status()).toMatchObject({ state: 'stopped', canContinue: true, error: { reason } });
+  keyProblem = null;
+  service.requests.length = 0;
+  sync.resume();
+  await sync.idle();
+  expect(service.requests).toEqual([]);
+  sync.refresh();
+  await sync.idle();
+  expect(pagesAskedFor()).toEqual(['apple.rent 40:1']);
+  expect(store.rows()).toHaveLength(68);
+});
+
+test('stops when the service sends the same position twice', async () => {
+  const sync = await begin();
+  service.fail({ path: SEARCH, status: 200, answer: { shows: [], hasMore: true, nextCursor: 'again' } });
+  sync.start('nl');
+  await sync.idle();
+  expect(sync.status().error?.reason).toBe('data');
+  expect(service.requests).toHaveLength(2);
+});
+
+test('an empty answer never replaces the list', async () => {
+  const sync = await downloaded();
+  later = 32 * DAY;
+  service.fail({ path: SEARCH, status: 200, answer: { shows: [], hasMore: false }, times: 2 });
+  sync.refresh();
+  await sync.idle();
+  expect(store.rows()).toHaveLength(68);
+  expect(sync.status()).toMatchObject({ state: 'stopped', canContinue: false, needsFullDownload: true, error: { reason: 'data' } });
+});
+
+test.each([503, 500])('an outage of the scores (%i) does not waste what was read', async (status) => {
+  const sync = await begin();
+  service.fail({ path: '/tmdb/movie', status, times: 4 });
+  sync.start('nl');
+  await sync.idle();
+  // The last step asks for all scores, so the ones that failed at first are there now.
+  expect(store.rows().filter((r) => r.scores.imdb !== undefined)).toHaveLength(67);
+  expect(sync.status()).toMatchObject({ state: 'ready', scoresMissing: false, error: null });
+
+  service.fail({ path: '/tmdb/movie', status });
+  service.change('new', added('900'));
+  sync.refresh();
+  await sync.idle();
+  expect(store.rows()).toHaveLength(69);
+  expect(store.rows().filter((r) => r.scores.imdb !== undefined)).toHaveLength(67);
+  expect(sync.status()).toMatchObject({ state: 'ready', scoresMissing: true, newTitles: 1, error: { service: 'scores' } });
+});
+
+test('a stop during the last page of a step keeps that step', async () => {
+  const sync = await begin();
+  const release = service.hold(SEARCH, (r) => r.query.cursor === '20:1');
+  sync.start('nl');
+  await vi.waitFor(() => expect(service.requests).toHaveLength(2));
+  const stopped = sync.stop();
+  release();
+  await stopped;
+  sync.resume();
+  await sync.idle();
+  expect(pagesAskedFor()).toHaveLength(ALL_PAGES);
+});
+
+test('a failed download for another country does not mix two lists', async () => {
+  const sync = await downloaded();
+  service.fail({ path: SEARCH, status: 200, answer: { shows: [], hasMore: false }, times: 2 });
+  sync.start('at');
+  await sync.idle();
+  expect(sync.status().country).toBe('nl');
+  service.requests.length = 0;
+  sync.refresh();
+  await sync.idle();
+  expect(service.requests.filter((r) => r.path === '/changes').map((r) => r.query.country)).toEqual(['nl', 'nl']);
 });
 
 test('stops at the monthly limit, keeps what has arrived, and continues next month', async () => {
   let sync = await begin();
-  service.fail({ path: '/shows/search/filters', status: 429, after: 3, times: 1 });
+  service.fail({ path: '/shows/search/filters', status: 429, after: 3, times: 2 });
   sync.start('nl');
   await sync.idle();
   expect(sync.status()).toMatchObject({ state: 'stopped', incomplete: true, error: { reason: 'limit', service: 'catalogue' } });
@@ -147,7 +295,7 @@ test('stops at the monthly limit, keeps what has arrived, and continues next mon
 
 test('an unfinished download of more than 31 days ago starts again', async () => {
   let sync = await begin();
-  service.fail({ path: '/shows/search/filters', status: 429, after: 3, times: 1 });
+  service.fail({ path: '/shows/search/filters', status: 429, after: 3, times: 2 });
   sync.start('nl');
   await sync.idle();
   service.titles.splice(0, 1);

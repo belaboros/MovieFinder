@@ -11,6 +11,8 @@ export type Phase =
 const readIncluded: Phase = { do: 'titles', step: 'included', offer: 'included' };
 const readStore: Phase = { do: 'titles', step: 'store', offer: 'store' };
 const readScores: Phase = { do: 'scores', step: 'scores', of: ['staging'] };
+/** Also asks for titles that are visible already, in case their scores could not be read before. */
+const readAllScores: Phase = { do: 'scores', step: 'scores', of: ['titles', 'staging'] };
 
 /** Shows the included titles as soon as possible, because a full download takes a while. */
 const FIRST_DOWNLOAD: Phase[] = [
@@ -18,7 +20,7 @@ const FIRST_DOWNLOAD: Phase[] = [
   readScores,
   { do: 'publish', step: 'included', mode: 'add', markNew: false, last: false },
   readStore,
-  readScores,
+  readAllScores,
   { do: 'publish', step: 'store', mode: 'add', markNew: false, last: true },
 ];
 
@@ -33,7 +35,7 @@ const DOWNLOAD_AGAIN: Phase[] = [
 const REFRESH: Phase[] = [
   { do: 'changes', step: 'changes', type: 'new' },
   { do: 'changes', step: 'changes', type: 'removed' },
-  { do: 'scores', step: 'scores', of: ['titles', 'staging'] },
+  readAllScores,
   { do: 'publish', step: 'changes', mode: 'add', markNew: true, last: true },
 ];
 
@@ -57,4 +59,9 @@ export function changesFrom(lastRefresh: string, now: Date): Date {
 export function tooManySkipped({ read, skipped }: Pick<SyncState, 'read' | 'skipped'>, atTheEnd: boolean): boolean {
   const all = read + skipped;
   return (atTheEnd || all >= 100) && skipped > all * 0.05;
+}
+
+/** An empty or much smaller list is a fault of the service, not news. */
+export function looksWrong({ staging, titles }: { staging: number; titles: number }, read: number, mode: 'add' | 'replace') {
+  return read === 0 || (mode === 'replace' && staging < titles / 2);
 }

@@ -57,11 +57,24 @@ function toTitle(show: Show, country: string): Title {
   };
 }
 
+/** Names the fields that are wrong, for the log. The values are left out. */
+export const explain = (error: z.ZodError) =>
+  error.issues.slice(0, 3).map((issue) => `${issue.path.join('.') || 'answer'}: ${issue.code}`).join(', ');
+
+function idOf(show: unknown): string | null {
+  const id = (show as { id?: unknown } | null)?.id;
+  return typeof id === 'string' ? id : null;
+}
+
 /** Each title is checked on its own, so that one odd title does not spoil a page. */
 export function toPage(shows: unknown[], more: { hasMore: boolean; nextCursor?: string | null | undefined }, country: string): Page<Title> {
-  const checked = shows.map((show) => Show.safeParse(show));
-  const items = checked.flatMap((result) => (result.success ? [toTitle(result.data, country)] : []));
-  return { items, skipped: shows.length - items.length, next: more.hasMore ? (more.nextCursor ?? null) : null };
+  const page: Page<Title> = { items: [], skipped: [], next: more.hasMore ? (more.nextCursor ?? null) : null };
+  for (const show of shows) {
+    const checked = Show.safeParse(show);
+    if (checked.success) page.items.push(toTitle(checked.data, country));
+    else page.skipped.push({ id: idOf(show), problem: explain(checked.error) });
+  }
+  return page;
 }
 
 export function toCountries(answer: z.infer<typeof CountriesAnswer>): Country[] {

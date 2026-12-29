@@ -16,6 +16,8 @@ const TITLE_COLUMNS = `
 export const SCHEMA = `
   CREATE TABLE titles (${TITLE_COLUMNS}, is_new INTEGER NOT NULL DEFAULT 0, first_seen TEXT NOT NULL) STRICT;
   CREATE TABLE staging (${TITLE_COLUMNS}) STRICT;
+  -- Titles that a running job saw but could not read. They must not count as gone.
+  CREATE TABLE unreadable (id TEXT PRIMARY KEY) STRICT;
   CREATE TABLE scores (
     kind TEXT NOT NULL,
     tmdb_id INTEGER NOT NULL,

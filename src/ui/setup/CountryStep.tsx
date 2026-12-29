@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button } from 'react-aria-components';
 import type { Country } from '../../domain/services.ts';
 import { call } from '../call.ts';
+import { FULL_DOWNLOAD } from '../texts.ts';
 
 function useCountries() {
   const [countries, setCountries] = useState<Country[]>([]);
@@ -19,7 +20,7 @@ function useCountries() {
   return { countries, error, load };
 }
 
-export function CountryStep({ onBack }: { onBack(): void }) {
+export function CountryStep({ requestsLeft, onBack }: { requestsLeft: number; onBack(): void }) {
   const { countries, error, load } = useCountries();
   const [country, setCountry] = useState('');
   return (
@@ -50,6 +51,12 @@ export function CountryStep({ onBack }: { onBack(): void }) {
         <h2>Apple TV</h2>
         <p>Subscription titles, and titles to rent or buy. Other services are planned for later.</p>
       </section>
+      {requestsLeft < FULL_DOWNLOAD && (
+        <p className="notice">
+          The download needs about {FULL_DOWNLOAD} requests, and you have {requestsLeft} left this month. It would continue
+          next month.
+        </p>
+      )}
       <div className="actions">
         <Button className="secondary" onPress={onBack}>
           Back

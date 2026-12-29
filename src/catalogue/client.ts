@@ -1,7 +1,7 @@
 import { z, type ZodType } from 'zod';
 import { requestJson, ServiceError, type Request } from '../domain/request.ts';
 import type { Catalogue } from '../domain/services.ts';
-import { ChangesAnswer, CountriesAnswer, SearchAnswer, toCountries, toPage } from './parse.ts';
+import { ChangesAnswer, CountriesAnswer, explain, SearchAnswer, toCountries, toPage } from './parse.ts';
 
 interface Options extends Pick<Request, 'fetch' | 'wait'> {
   key(): Promise<string>;
@@ -24,7 +24,7 @@ export function createCatalogue(options: Options): Catalogue {
     for (const [name, value] of Object.entries(query)) if (value !== null) url.searchParams.set(name, value);
     const init = { headers: { 'X-API-Key': await key() } };
     const answer = shape.safeParse(await requestJson({ service: 'catalogue', url, init, fetch: countedFetch, wait }));
-    if (!answer.success) throw new ServiceError('catalogue', 'data');
+    if (!answer.success) throw new ServiceError('catalogue', 'data', `${path}: ${explain(answer.error)}`);
     return answer.data;
   }
 

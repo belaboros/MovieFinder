@@ -24,6 +24,10 @@ interface Rule {
   /** Answers this many requests normally first. */
   after?: number;
   headers?: Record<string, string>;
+  /** Sent instead of the usual answer. */
+  answer?: unknown;
+  /** Cuts the connection in the middle of the answer. */
+  cutOff?: boolean;
 }
 export interface SeenRequest {
   path: string;
@@ -116,6 +120,18 @@ async function readBody(request: IncomingMessage): Promise<SeenRequest['body']> 
   return text ? JSON.parse(text) : null;
 }
 
+function send(response: ServerResponse, status: number, answer: unknown, headers = {}): void {
+  response.writeHead(status, { 'content-type': 'application/json', ...headers });
+  response.end(JSON.stringify(answer ?? { message: 'refused' }));
+}
+
+function refuse(rule: Rule, response: ServerResponse): void {
+  if (!rule.cutOff) return send(response, rule.status, rule.answer, rule.headers);
+  response.writeHead(200, { 'content-length': 1000 });
+  response.write('{"shows": [');
+  setTimeout(() => response.destroy(), 5);
+}
+
 export async function startStandIn(options: { titles?: StandInTitle[]; port?: number } = {}): Promise<StandIn> {
   const titles = options.titles ?? inventTitles();
   const changes: Change[] = [];
@@ -167,10 +183,12 @@ export async function startStandIn(options: { titles?: StandInTitle[]; port?: nu
   };
 
   function ruleFor(path: string): Rule | undefined {
-    const rule = rules.find((r) => r.path === path);
-    if (!rule) return undefined;
-    const n = rule.seen++ - (rule.after ?? 0);
-    return n >= 0 && n < (rule.times ?? Infinity) ? rule : undefined;
+    const active = rules.filter((rule) => {
+      if (rule.path !== path) return false;
+      const n = rule.seen++ - (rule.after ?? 0);
+      return n >= 0 && n < (rule.times ?? Infinity);
+    });
+    return active[0];
   }
 
   function refusal(request: SeenRequest): Rule | undefined {
@@ -187,9 +205,9 @@ export async function startStandIn(options: { titles?: StandInTitle[]; port?: nu
     requests.push(request);
     await Promise.all(holds.filter((h) => h.path === request.path && h.matches(request)).map((h) => h.until));
     const refused = refusal(request);
-    const answer = refused ? null : answers[request.path]?.(request);
-    response.writeHead(refused?.status ?? (answer ? 200 : 400), { 'content-type': 'application/json', ...refused?.headers });
-    response.end(JSON.stringify(answer ?? { message: 'refused' }));
+    if (refused) return refuse(refused, response);
+    const answer = answers[request.path]?.(request);
+    send(response, answer ? 200 : 400, answer);
   }
 
   const server = createServer((message, response) => void handle(message, response));

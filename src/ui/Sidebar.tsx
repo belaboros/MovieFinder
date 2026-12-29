@@ -46,7 +46,7 @@ export function Sidebar({ current, version, status, onOpen }: Props) {
           </Button>
         ))}
       </nav>
-      <RefreshPanel status={status} />
+      <RefreshPanel status={status} onOpenKeys={() => onOpen('preferences')} />
       <p className="version">{version && `Version ${version}`}</p>
     </aside>
   );

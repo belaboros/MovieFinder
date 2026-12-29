@@ -14,9 +14,15 @@ export interface SyncStatus {
   lastRefresh: string | null;
   /** The last refresh is too old, so everything has to be downloaded again. */
   tooOld: boolean;
+  /** There is a saved position from which a download can go on. */
+  canContinue: boolean;
+  /** The next refresh has to download everything from the beginning. */
+  needsFullDownload: boolean;
   requestsLeft: number;
   incomplete: boolean;
   scoresExpired: boolean;
+  /** Some or all scores could not be read in the last job. */
+  scoresMissing: boolean;
   newTitles: number;
   /** Changes whenever the list of titles changed, so that the window reads it again. */
   listVersion: number;

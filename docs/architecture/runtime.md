@@ -42,12 +42,16 @@ It has two halves. The included titles and their scores come first and are shown
 
 | Situation | What happens |
 |---|---|
-| A service is busy | Up to three retries, after 1, 3 and 9 seconds |
-| No connection, or a wrong key for the catalogue | The job stops and says why. The list stays as it was |
-| A wrong key for the scores | The titles are shown without scores |
+| A service is busy, or the connection breaks | Up to three retries, after 1, 3 and 9 seconds. A download then continues every hour by itself |
+| A key is refused, or the Keychain does not give it | The job stops and leads the user to the keys. It continues when the user says so |
+| The scores cannot be read | The titles are shown with the scores that are there, and a note says that some are missing |
+| The saved position is refused | It is tried once more. Then the current phase starts again, once |
 | No requests left this month | The job stops. The download continues next month |
 | More than 5% of the titles cannot be read | The job stops and publishes nothing, because the service has probably changed |
+| The new list is empty, or less than half of the old one | It is not published |
 | The database file is damaged | It is set aside, not deleted, and the setup starts again |
+
+A download loses its saved position only when it is finished, when it is older than 31 days, or when its result cannot be used. This matters because the free plan allows less than two full downloads a month.
 
 ## Start and exit
 
