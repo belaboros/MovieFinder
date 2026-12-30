@@ -1,6 +1,6 @@
 # MovieFinder MVP design
 
-- **Status:** Approved by Bela on 29 December 2026.
+- **Status:** Approved by the owner on 29 December 2026.
 - **Date:** 29 December 2026
 - **Builds on:** [requirements](../../requirements.md), [ADR 0001](../../adr/0001-ui-library.md) and the [accepted prototype](https://claude.ai/code/artifact/1c8efa82-afd8-4fd6-b38f-af43ff753057)
 
@@ -8,7 +8,7 @@ IDs such as DATA-6 and P-17 refer to the requirements. Approving this design als
 
 ## 1. Intent
 
-Bela wants to find the next movie or series to watch without searching through each service. MovieFinder keeps the Apple TV catalogue for Bela's country, five scores per title and Bela's own lists on the Mac, so that filtering feels instant. Google Drive keeps a lasting copy.
+The user wants to find the next movie or series to watch without searching through each service. MovieFinder keeps the Apple TV catalogue for the user's country, five scores per title and the user's own lists on the Mac, so that filtering feels instant. Google Drive keeps a lasting copy.
 
 **Goals**
 
@@ -19,7 +19,7 @@ Bela wants to find the next movie or series to watch without searching through e
 
 **What would make it a failure**
 
-- A refresh, crash or second computer loses Bela's own ratings or lists.
+- A refresh, crash or second computer loses the user's own ratings or lists.
 - Browsing waits for the network.
 - A key or personal data ends up in the public repository.
 
@@ -29,7 +29,7 @@ Bela wants to find the next movie or series to watch without searching through e
 
 | Approach | For | Against |
 |---|---|---|
-| **A. Sign in to Google in the app** (chosen by Bela on 29 December 2026) | Matches the prototype. The app knows when an upload has arrived. Works on any Mac after sign-in | Bela creates a private Google project once |
+| **A. Sign in to Google in the app** (chosen by the owner on 29 December 2026) | Matches the prototype. The app knows when an upload has arrived. Works on any Mac after sign-in | The user creates a private Google project once |
 | B. Write into the folder of Google's Drive app | No Google project | Google's Drive app must be installed and running. The app cannot confirm that an upload arrived |
 
 Approach A uses Google's **Personal** mode, meant for apps with one user. Google says such apps [need no verification and are exempt from the 7-day sign-in limit](https://support.google.com/cloud/answer/15549945?hl=en). The app asks only for the `drive.file` permission, so it can see only the files it created.
@@ -44,7 +44,7 @@ Approach A uses Google's **Personal** mode, meant for apps with one user. Google
 
 ### Order of work
 
-One long-lived branch for the whole MVP would delay feedback. The work is instead split into the five slices in section 13. Each has its own plan and pull request, and ends in something Bela can open.
+One long-lived branch for the whole MVP would delay feedback. The work is instead split into the five slices in section 13. Each has its own plan and pull request, and ends in something the user can open.
 
 ## 3. Parts of the application
 
@@ -138,7 +138,7 @@ The app offers to download the catalogue for the new country and warns that this
 
 ### Styles
 
-The nine styles of the prototype are kept in one file that lists the matching keywords for each style. The real-data check in section 12 shows whether this works. If fewer than half of the titles get at least one style, Bela decides what to do before the filter is built. *Decided 29 December 2026: only 24% did, and Bela keeps the filter, with wider word lists.*
+The nine styles of the prototype are kept in one file that lists the matching keywords for each style. The real-data check in section 12 shows whether this works. If fewer than half of the titles get at least one style, the owner decides what to do before the filter is built. *Decided 29 December 2026: only 24% did, and the owner keeps the filter, with wider word lists.*
 
 ### Posters
 
@@ -190,13 +190,13 @@ Scores and styles both come from MDBList, which allows only local caching for 7 
 
 **Restore on a new Mac.** Right after the Google sign-in in setup step 1, the app looks for these files. If it finds them, it restores my entries, preferences and catalogue, and the user continues in the library as soon as both service keys work. Only the scores are downloaded. The user does not enter preferences again, so new default values can never replace the saved ones.
 
-*The next three paragraphs changed on 30 December 2026, after Bela described three journeys.*
+*The next three paragraphs changed on 30 December 2026, after the owner described three journeys.*
 
 **Start (UJ-1).** The window shows the local list at once. In the background, the app asks Drive whether its files changed since the last synchronization, reads only what did, and updates the window. It then uploads what an earlier exit could not. The same happens after a takeover and when the connection returns.
 
 **Merging.** Whether to synchronize is decided by comparing versions. What wins is decided per title: the newest change (P-12). Preferences are one unit, the country is another, and the newest wins. So nothing is lost when two computers both have changes. `my-data.json` is read again directly before it is written, and it is written last. The catalogue is written only when the local one was refreshed more recently or is for the country in the merged preferences. Only a confirmed upload clears "changes not uploaded".
 
-**By hand (UJ-3).** "Synchronize now" does the same at any time. "Replace the copy in Drive" and "Replace the data on this Mac" make one side equal to the other. If that side has something newer, a warning says what, and Bela must approve. Data on the Mac is set aside before it is replaced.
+**By hand (UJ-3).** "Synchronize now" does the same at any time. "Replace the copy in Drive" and "Replace the data on this Mac" make one side equal to the other. If that side has something newer, a warning says what, and the user must approve. Data on the Mac is set aside before it is replaced.
 
 **One instance.**
 
@@ -252,7 +252,7 @@ The log stays on the Mac and never contains keys.
 
 Automated tests use **invented data in the same format as the services**. The repository is public, so real responses are not committed.
 
-**Checks on every pull request:** tests, types, lint, and these limits (P-31). Bela accepted them with this design as starting values.
+**Checks on every pull request:** tests, types, lint, and these limits (P-31). The owner accepted them with this design as starting values.
 
 - Cyclomatic complexity at most 10 per function, and cognitive complexity at most 15.
 - No circular dependencies, and no module that depends on a less stable one, measured between the modules in section 3.
@@ -260,20 +260,20 @@ Automated tests use **invented data in the same format as the services**. The re
 
 **Architecture documentation.** `docs/architecture/` covers ARCH-1 to ARCH-10. Diagrams are drawn with Diagram Design and stored as SVG (P-30). A script writes the metrics page. The check fails if that page is out of date, or if the component catalogue does not list exactly the modules in the code.
 
-**Releases.** A version tag builds, checks and publishes a `.dmg` and a `.zip` for Apple silicon, which is what Bela's Mac uses. The app gets a local "ad hoc" signature, without an Apple account. The release notes explain how to open it the first time (P-36, P-38).
+**Releases.** A version tag builds, checks and publishes a `.dmg` and a `.zip` for Apple silicon, which is what the owner's Mac uses. The app gets a local "ad hoc" signature, without an Apple account. The release notes explain how to open it the first time (P-36, P-38).
 
-**Security checks.** GitHub code scanning, secret scanning and Dependabot run from the first slice (P-33). Claude's automatic fixes come in the last slice (P-34, P-35) and need a Claude token that Bela stores as a GitHub secret.
+**Security checks.** GitHub code scanning, secret scanning and Dependabot run from the first slice (P-33). Claude's automatic fixes come in the last slice (P-34, P-35) and need a Claude token that the owner stores as a GitHub secret.
 
 ## 12. Checks against the real services
 
-This is a small throwaway script on Bela's Mac. It reads the keys from the Keychain, uses at most 30 catalogue and 10 MDBList requests, and reports only counts and field names. Approving this design allows it.
+This is a small throwaway script on the owner's Mac. It reads the keys from the Keychain, uses at most 30 catalogue and 10 MDBList requests, and reports only counts and field names. Approving this design allows it.
 
 | Question | If the answer is no |
 |---|---|
-| Does the catalogue return Apple titles for Bela's country, with rent and buy? | Return to the source comparison with Bela |
+| Does the catalogue return Apple titles for the user's country, with rent and buy? | Return to the source comparison with the owner |
 | Does "updated" include removals, and how many changes are there in 31 days? | Ask for new and removed titles separately |
 | Does an MDBList batch count as one request and return all five scores? | Recalculate the limits, and renew scores in portions |
-| Are the keywords good enough for the styles? | Bela decides (section 5) |
+| Are the keywords good enough for the styles? | The owner decides (section 5) |
 | Do poster addresses keep working for weeks? | Renew them with each refresh |
 | Is there a direct Rotten Tomatoes link? | Link to its search page, as in the prototype |
 
@@ -288,17 +288,17 @@ This is a small throwaway script on Bela's Mac. It reads the keys from the Keych
 | Poster addresses | They are signed and expire. The one that was checked is valid until June 2028 |
 | Rotten Tomatoes link | A link is supplied for 117 of 133 movies and all 45 series |
 
-**First real download on 29 December 2026,** with version 0.2.0 on Bela's Mac:
+**First real download on 29 December 2026,** with version 0.2.0 on the owner's Mac:
 
 | Measured | Result |
 |---|---|
 | Titles | 11,075: 336 included, 10,739 to rent or buy. All have a poster and a TMDB id, and all could be read |
 | Time and requests | 3.5 minutes, with 591 catalogue and 60 MDBList requests |
 | Titles with a score | IMDb 99%, TMDB 98%, Popcornmeter 76%, Tomatometer 64%, Metacritic 54%. 22 titles have none |
-| Titles with a style | 24%. The fewest are "slow-burning", with 29. The word lists were widened afterwards, and the next refresh shows the effect. Below half, but Bela keeps the filter (section 5) |
+| Titles with a style | 24%. The fewest are "slow-burning", with 29. The word lists were widened afterwards, and the next refresh shows the effect. Below half, but the owner keeps the filter (section 5) |
 | Titles read more than once | 700 of the 11,775 titles that were read. Some are in both lists, but at least 364 have an unknown cause. In a check with 5 more requests, all 60 popular titles that were tried were in the list |
 
-**Google Drive, tried on 30 December 2026** with Bela's own Google project and a copy of the real data (11,075 titles, 11 entries):
+**Google Drive, tried on 30 December 2026** with the owner's own Google project and a copy of the real data (11,075 titles, 11 entries):
 
 | Check | Result |
 |---|---|
@@ -309,7 +309,7 @@ This is a small throwaway script on Bela's Mac. It reads the keys from the Keych
 
 ## 13. Slices
 
-| # | Slice | Bela can afterwards |
+| # | Slice | The user can afterwards |
 |---|---|---|
 | 1 | **Foundation:** empty app in the Charcoal theme, command layer, test server, all checks, architecture documentation, release. Repeats the ADR trial on a Mac | Download and open a release |
 | 2 | **Movie data:** checks from section 12, setup steps, keys, first download, refresh | Download the real catalogue and see a plain list |

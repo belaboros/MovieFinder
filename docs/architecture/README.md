@@ -1,6 +1,6 @@
 # Architecture of MovieFinder
 
-MovieFinder is a desktop application for the Mac. It helps one user find the next movie or series to watch.
+MovieFinder is a desktop application for the Mac. It helps the user find the next movie or series to watch.
 
 **Status:** version 0.4.0 downloads the real catalogue, shows it with posters and filters, and keeps the user's lists, ratings and preferences on this Mac and in Google Drive. The [MVP design](../superpowers/specs/2026-12-29-moviefinder-mvp-design.md) describes the whole product.
 
@@ -18,7 +18,7 @@ MovieFinder is a desktop application for the Mac. It helps one user find the nex
 
 | Component | What it is | Status |
 |---|---|---|
-| Bela | The only user | Now |
+| The user | Looks for the next movie or series to watch | Now |
 | Claude | Tests the application by direct calls, in test builds only | Now |
 | MovieFinder | The Electron application | Now |
 | macOS Keychain | Keeps the keys of the data services and the sign-in to Google | Now |

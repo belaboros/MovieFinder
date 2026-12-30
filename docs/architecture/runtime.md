@@ -8,7 +8,7 @@ The diagram shows the same action, opening the watchlist, started in two ways.
 
 | Component | Role in this flow |
 |---|---|
-| Bela | Clicks "Watchlist" |
+| The user | Clicks "Watchlist" |
 | `ui` | Applies the action with `applyViewAction` and draws the view |
 | `main` | Passes actions to the window, and remembers which view the window reported |
 | `test-server` | Offers `open_view` to Claude, and answers when the window has reported the new view |
@@ -26,7 +26,7 @@ Actions on data work in a similar way. The window and the test server both call 
 
 | Component | Role in this flow |
 |---|---|
-| Bela | Clicks "Watchlist" on a card, and perhaps "Undo" |
+| The user | Clicks "Watchlist" on a card, and perhaps "Undo" |
 | `ui` | Calls the command, shows the answer on that one title, and offers "Undo" for 7 seconds |
 | `commands` | Applies the rules between the lists. For example, a watched title leaves the watchlist |
 | `store` | Saves the change in the database before it answers, so a crash loses nothing |
@@ -44,7 +44,7 @@ The window asks for `app://moviefinder/posters/<title id>` and never learns the 
 
 | Component | Role in this flow |
 |---|---|
-| Bela | Clicks "Refresh movie data" and keeps browsing |
+| The user | Clicks "Refresh movie data" and keeps browsing |
 | `ui` | Calls the command `refresh_movie_data`, shows the progress, and reads the list again when it changed |
 | `commands`, `sync` | Start the job and lead it. There is never more than one job |
 | `catalogue`, `scores` | Ask the two services, and turn their answers into titles and scores |
@@ -84,7 +84,7 @@ A download loses its saved position only when it is finished, when it is older t
 
 | Component | Role in this flow |
 |---|---|
-| Bela | Opens MovieFinder and browses at once. Ends it with Cmd+Q, the menu or by closing the window |
+| The user | Opens MovieFinder and browses at once. Ends it with Cmd+Q, the menu or by closing the window |
 | `ui` | Shows the local list, asks whether to refresh the movie data, and reads the lists again when `backup` has changed them. Shows the upload at the exit |
 | `main` | Starts everything. At the exit, its part `leaving` waits for the upload |
 | `backup` | Merges what is newer in Drive, uploads what is newer here, and remembers which version it has seen |

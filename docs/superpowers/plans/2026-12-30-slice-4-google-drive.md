@@ -2,9 +2,9 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Bela's lists, ratings, preferences and catalogue have a lasting copy in Google Drive. A new Mac continues from that copy, and two Macs do not overwrite each other.
+**Goal:** The user's lists, ratings, preferences and catalogue have a lasting copy in Google Drive. A new Mac continues from that copy, and two Macs do not overwrite each other.
 
-**Bela's goals (30 December 2026):** reliable storage for the data that Bela makes, easy switching between computers, and nothing lost when the laptop is lost. Fast synchronization. Protection against use at the same time is a must. No encryption by MovieFinder: Google protects the files well enough, and the data is not sensitive.
+**The owner's goals (30 December 2026):** reliable storage for the data that the user makes, easy switching between computers, and nothing lost when the laptop is lost. Fast synchronization. Protection against use at the same time is a must. No encryption by MovieFinder: Google protects the files well enough, and the data is not sensitive.
 
 **Architecture:** A new module `drive` talks to Google: sign-in, files and the in-use marker. A new module `backup` decides what to upload, merge and restore, and knows `drive` and `store` only through interfaces from `domain`. The rules for merging are pure and live in `domain`. The window shows what is going on, and asks before something newer is replaced.
 
@@ -12,7 +12,7 @@
 
 **Spec:** [MVP design](../specs/2026-12-29-moviefinder-mvp-design.md), slice 4 of section 13. Section 8 gives the rules, and sections 7, 9 and 10 the screens, problems and security.
 
-## What Bela can do afterwards
+## What the user can do afterwards
 
 | Included | Comes in slice 5 |
 |---|---|
@@ -32,11 +32,11 @@ The data of 0.3.0 stays. Nothing is downloaded again.
 |---|---|
 | **UJ-1: start** | Shows the local list at once. In the background it asks Drive when its files changed last, which is one small request. Only when they are newer than the last synchronization does it read them, and it updates the lists on the screen. What an earlier exit could not upload is uploaded now |
 | **UJ-2: exit** | Nothing to upload: it ends at once. Otherwise it shows "Uploading to Google Drive" and ends when Google has confirmed. After 5 seconds it offers "Exit without uploading" and "Cancel". If the upload fails, "Try again" is offered too |
-| **UJ-3: by hand** | "Synchronize now" does the same as start and exit together, and loses nothing. "Replace the copy in Drive" and "Replace the data on this Mac" make one side equal to the other. If that side has something newer, a warning lists it, such as "3 newer changes in Google Drive", and Bela must approve |
+| **UJ-3: by hand** | "Synchronize now" does the same as start and exit together, and loses nothing. "Replace the copy in Drive" and "Replace the data on this Mac" make one side equal to the other. If that side has something newer, a warning lists it, such as "3 newer changes in Google Drive", and the user must approve |
 
-**Why not only compare the two times?** Suppose Bela rates a movie on one Mac, and earlier added another to the watchlist on a second Mac that was offline. Each side then has something that the other lacks, and "the newest file wins" would lose one of them. So the times of the files only decide *whether* to synchronize. *What* wins is decided per title: the newest change of each title (P-12). Preferences are one unit.
+**Why not only compare the two times?** Suppose the user rates a movie on one Mac, and earlier added another to the watchlist on a second Mac that was offline. Each side then has something that the other lacks, and "the newest file wins" would lose one of them. So the times of the files only decide *whether* to synchronize. *What* wins is decided per title: the newest change of each title (P-12). Preferences are one unit.
 
-## What Bela has to do once
+## What the user has to do once
 
 About ten minutes, with a guide in `docs/google-drive.md`: create a Google project in **Personal** mode with the type "Desktop app", switch on the Drive API, and paste its ID and secret into MovieFinder. Then sign in to Google. The builder asks for this only when Task 7 needs it.
 
@@ -47,12 +47,12 @@ Approving the plan accepts these additions to the design and the prototype.
 | Choice | Reason |
 |---|---|
 | **A Google project in Personal mode** | Only the account that created it can sign in. Google then needs no review, shows no warning, and does [not end the sign-in after 7 days](https://support.google.com/cloud/answer/15549945) as it does for a project in testing |
-| **Access only to files that MovieFinder made** (`drive.file`) | MovieFinder cannot see anything else in Bela's Drive. Google counts this access as [not sensitive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) |
+| **Access only to files that MovieFinder made** (`drive.file`) | MovieFinder cannot see anything else in the user's Drive. Google counts this access as [not sensitive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) |
 | **Google Drive can be skipped in setup.** The row stays in Preferences | The app also works without it. The side bar then says that the data is only on this Mac |
 | **The country gets its own time of change** when two copies are merged | Otherwise an old copy could bring the old country back, or a new Mac could replace the preferences just by choosing a country. A merge never starts a full download by itself: that costs about 600 of 1,000 requests, so MovieFinder asks first |
-| **Upload at exit without a question,** instead of asking each time (STORE-4) | Bela's journey UJ-2. The question at exit disappears, also when there is nothing to upload |
+| **Upload at exit without a question,** instead of asking each time (STORE-4) | The owner's journey UJ-2. The question at exit disappears, also when there is nothing to upload |
 | **Replacing keeps a way back.** Before the data on the Mac is replaced, it is set aside there. Google keeps earlier versions of its files for a time | A wrong click must not cost the lists |
-| **The catalogue is uploaded too,** without scores and styles (STORE-3) | Bela's goals name only personal data. But with the catalogue, a new Mac is ready without about 600 of the 1,000 monthly requests |
+| **The catalogue is uploaded too,** without scores and styles (STORE-3) | The owner's goals name only personal data. But with the catalogue, a new Mac is ready without about 600 of the 1,000 monthly requests |
 | **Offline, the app opens and can be used** (P-13) | Two Macs could then be used at the same time. Merging per title keeps the changes of both |
 | **No upload while the Mac shuts down** | It would hold up the shutdown. The data is safe on the disk, and the next start uploads it |
 | **The tests run once per merge instead of twice** | The release check already runs all tests on `main`. GitHub often has no free Mac |
@@ -63,9 +63,9 @@ Approving the plan accepts these additions to the design and the prototype.
 - `drive` and `backup` depend only on `domain`. `commands` may also use `backup`. The quality check and section 3 of the design get both modules.
 - The client ID, client secret and refresh token are one Keychain item, `MovieFinder-GoogleDrive`. The access token stays in memory. None of them, nor a sign-in code, ever appears in a log, an error message, an address shown to the user, or an answer to the window or the test server.
 - Scores, styles, keywords and Rotten Tomatoes links are never uploaded (STORE-3).
-- A synchronization never replaces something newer. Only the two "Replace" actions can, and only after Bela approves the warning.
+- A synchronization never replaces something newer. Only the two "Replace" actions can, and only after the user approves the warning.
 - Times are compared so that a wrong clock on one Mac does no harm: whether Drive changed is decided by Google's version of the file, never by a Mac's clock.
-- Without changes, start costs one small request and exit none. The catalogue is read or sent only when it differs. The usual exit with changes to my data takes at most 3 seconds on Bela's connection, measured in the trial.
+- Without changes, start costs one small request and exit none. The catalogue is read or sent only when it differs. The usual exit with changes to my data takes at most 3 seconds on the owner's connection, measured in the trial.
 - Nothing in Drive is deleted, except the marker's content at exit. An upload replaces the content of MovieFinder's own files, and Google keeps earlier versions of them for a time.
 - "Uploaded" is shown only after Google has confirmed every file.
 - No click waits for the network. All of Drive's work runs next to browsing.
@@ -98,7 +98,7 @@ src/ui/cloud/*                 SyncPanel, ReplaceDialog, StartDialog, ExitDialog
 src/ui/ServiceRows.tsx, setup/ConnectStep.tsx   the Google Drive row becomes real
 tests/stand-in/google.ts       invented Google: sign-in, tokens and Drive files
 tests/acceptance/drive.spec.ts, start-exit.spec.ts, two-macs.spec.ts
-docs/google-drive.md           the guide for Bela
+docs/google-drive.md           the guide for the user
 ```
 
 ---
@@ -216,7 +216,7 @@ interface DriveFiles {
 interface InUseMarker { claim(): Promise<Marker | null>; takeOver(): Promise<void>; release(): Promise<void>; onLost(listener: (by: string) => void): void }
 ```
 
-- The folder and files are found by a hidden property that MovieFinder sets, not by name. Bela can rename or move the folder.
+- The folder and files are found by a hidden property that MovieFinder sets, not by name. The user can rename or move the folder.
 - The marker's values are saved in the properties of `in-use.json`. Renewing them each minute then creates no file versions. Its age is measured with Google's clock, not with that of the two Macs.
 - Google documents no way to write "only if unchanged". So `my-data.json` is read again directly before it is written, and a remaining overlap is repaired by the next merge (P-12).
 
@@ -281,7 +281,7 @@ importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only t
 | Restore on an empty Mac | Entries, preferences and titles are there. The Streaming Availability count stays at 0, and the scores are downloaded |
 | Restore with a catalogue older than 31 days | The titles are visible, and the next refresh says that it needs a full download |
 | Restore breaks, or the app ends in the middle | Setup starts again at the same step, without half a catalogue |
-| Merge brings another country | The local list stays until Bela confirms. A catalogue for that country in Drive is used instead of a download |
+| Merge brings another country | The local list stays until the user confirms. A catalogue for that country in Drive is used instead of a download |
 | Offline | The synchronization is tried again when the connection is back. Nothing waits for it |
 
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
@@ -348,14 +348,14 @@ importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only t
 
 - [ ] **Step 1:** Write the guide with the exact names on Google's pages. Update every architecture page, and redraw the context, component and runtime diagrams with Diagram Design.
 - [ ] **Step 2:** Tests run on pull requests and in the release check, no longer a second time on `main`.
-- [ ] **Step 3:** All acceptance tests on Bela's Mac, in a temporary clone.
-- [ ] **Step 4: Trial on Bela's Mac with the real Google Drive.** Copy the data folder to a safe place first. Bela creates the Google project with the guide and signs in. Synchronize, and check the files in Drive. Measure start and exit, with and without changes.
+- [ ] **Step 3:** All acceptance tests on the owner's Mac, in a temporary clone.
+- [ ] **Step 4: Trial on the owner's Mac with the real Google Drive.** Copy the data folder to a safe place first. The owner creates the Google project with the guide and signs in. Synchronize, and check the files in Drive. Measure start and exit, with and without changes.
 - [ ] **Step 5: Trial of a "new Mac".** A second, empty data folder on the same Mac restores from Drive. Expected: 11,075 titles or the number after the latest refresh, the same lists, no catalogue request, and about 62 MDBList requests. Then both run at once, to see the takeover. Record sizes and times in section 12 of the design.
 - [ ] **Step 6:** Fresh review of the whole branch, one pass of fixes, and all checks on GitHub.
-- [ ] **Step 7:** Set version 0.4.0. Ask Bela about merging. The merge publishes the release when all checks are green.
+- [ ] **Step 7:** Set version 0.4.0. Ask the owner about merging. The merge publishes the release when all checks are green.
 
 ## Done when
 
-- All acceptance tests pass on Linux, on Bela's Mac and on a GitHub Mac, and the speed limits are met on the Macs.
-- Bela sees the three files in Drive, and a second data folder continues from them with the same lists.
-- No failure of Google or the network can lose a change, or keep Bela from browsing or leaving the app.
+- All acceptance tests pass on Linux, on the owner's Mac and on a GitHub Mac, and the speed limits are met on the Macs.
+- The user sees the three files in Drive, and a second data folder continues from them with the same lists.
+- No failure of Google or the network can lose a change, or keep the user from browsing or leaving the app.
