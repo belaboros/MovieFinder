@@ -8,11 +8,14 @@ Google asks every program to identify itself, so you create a free project that 
 
 Use the Google account whose Drive should hold the copy.
 
-1. [Create a project](https://console.cloud.google.com/projectcreate) with the name `MovieFinder`. Make sure that this project is selected at the top of the page during all next steps.
-2. [Open the Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and click **Enable**.
-3. [Set up the project for personal use](https://console.cloud.google.com/auth/overview/personal). In this "Personal" mode, only your account can sign in. Google then asks for no review, and does not end your sign-in after 7 days. This choice cannot be changed later.
-4. [Create a client](https://console.cloud.google.com/auth/clients/create) with the application type **Desktop app** and the name `MovieFinder`.
-5. Keep the page open. It shows a **client ID** and a **client secret**, and Google does not show the secret again later. If you use a password manager, save both there. You need them to connect another Mac.
+1. Open [Google's page for personal use](https://console.cloud.google.com/auth/overview/personal). It makes the project and the access in one go, so you need no other project first. It does not list ordinary projects, because these cannot be changed to personal use.
+2. Under **Personal mode project**, choose **Create a new project** if Google asks. Without that question, Google creates one by itself, with the name `personal-mode-app` unless you can enter another one.
+3. Choose the application type **Desktop app**. Leave **Use this client for an AI-powered agent** empty.
+4. Accept the terms, and click **Continue**.
+5. Google shows a **client ID** and a **client secret**. Save both before you close that window, for example in your password manager, because Google does not show the secret again. You need them to connect another Mac.
+6. Open the [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com), select the new project at the top of the page, and click **Enable**. If the page shows **Manage** instead, it is already on.
+
+Only your account can use this project. Google asks for no review, and does not end your sign-in after 7 days.
 
 ## Sign in
 
@@ -26,8 +29,8 @@ The client ID, the secret and the sign-in stay in the Keychain of this Mac, as `
 ## On another Mac, or when yours is lost
 
 1. Install MovieFinder there. On the first page of the setup, enter the same client ID and client secret, and sign in with the same Google account.
-2. If you no longer have the secret, open [your clients](https://console.cloud.google.com/auth/clients), choose `MovieFinder` and add a new secret. The client ID is on the same page.
-3. If your old Mac was lost or stolen, end its access before you sign in on the new one: add a new secret as in step 2, delete the old one, and remove MovieFinder in [your Google account's connections](https://myaccount.google.com/connections).
+2. If you no longer have the secret, open [your clients](https://console.cloud.google.com/auth/clients), select the same project at the top, choose the client and add a new secret. The client ID is on the same page.
+3. If your old Mac was lost or stolen, end its access before you sign in on the new one: add a new secret as in step 2, delete the old one, and remove the project's access in [your Google account's connections](https://myaccount.google.com/connections).
 
 Your lists, preferences and movie list then come from Google Drive.
 
@@ -43,11 +46,13 @@ Your lists, preferences and movie list then come from Google Drive.
 
 The files are in the folder `MovieFinder` in your Drive. You may rename or move the folder, but do not change the files. Scores and styles are not uploaded, so a new Mac downloads them again.
 
+Google deletes access that nobody has used for six months, and sends you an email 30 days before. Opening MovieFinder once in that time is enough to keep it. Your files in Drive stay in any case.
+
 ## If something does not work
 
 | Message | What to do |
 |---|---|
 | "Google Drive needs you to sign in again" | Click **Sign in again**. Your lists on this Mac are safe |
 | Google shows `client_user_mismatch` | You chose another account than the one that made the project |
-| "The Google Drive API is not switched on in your Google project" | Do step 2 again, in the right project |
+| "The Google Drive API is not switched on in your Google project" | Do step 6 of the first part again, and check that the right project is selected |
 | "MovieFinder needs access to its own files in Google Drive" | Sign in again, and allow the access to Google Drive on Google's page |

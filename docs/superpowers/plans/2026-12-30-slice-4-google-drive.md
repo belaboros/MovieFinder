@@ -38,7 +38,7 @@ The data of 0.3.0 stays. Nothing is downloaded again.
 
 ## What Bela has to do once
 
-About ten minutes, with a guide in `docs/google-drive.md`: create a Google project in **Personal** mode, switch on the Drive API, create an ID of the type "Desktop app", and paste its ID and secret into MovieFinder. Then sign in to Google. The builder asks for this only when Task 7 needs it.
+About ten minutes, with a guide in `docs/google-drive.md`: create a Google project in **Personal** mode with the type "Desktop app", switch on the Drive API, and paste its ID and secret into MovieFinder. Then sign in to Google. The builder asks for this only when Task 7 needs it.
 
 ## Choices made in this plan
 
