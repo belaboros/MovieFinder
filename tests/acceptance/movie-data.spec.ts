@@ -160,6 +160,24 @@ test('DATA-9: titles to rent or buy are marked', async () => {
   await expect(card(window, 'Saved title 00002')).toContainText('Rent or buy');
 });
 
+test('RUN-4: the keyboard stays on a title that a refresh moves', async () => {
+  putKeys(KEYS);
+  fillStore(userData, 40);
+  const window = await launch();
+  service.change('new', { id: '901', name: 'Added 901', kind: 'movie', year: 2026, options: ['rent'], tmdbId: 901 });
+  const release = service.hold('/changes');
+  await window.getByRole('button', { name: 'Refresh movie data' }).click();
+  await window.getByLabel('Sort by').selectOption('Title');
+  const list = window.getByRole('list', { name: 'Titles' });
+  const columns = await list.evaluate((grid) => grid.firstElementChild?.childElementCount ?? 0);
+  // The last one of the first row moves to the second row.
+  const moved = card(window, `Saved title ${String(columns).padStart(5, '0')}`).getByRole('button', { name: /Show details/ });
+  await moved.focus();
+  release();
+  await expect(card(window, 'Added 901')).toBeVisible();
+  await expect(moved).toBeFocused();
+});
+
 test('DATA-8: a refresh shows new titles while the user browses', async () => {
   putKeys(KEYS);
   fillStore(userData, 500);

@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import type { Prepared } from '../../domain/browse.ts';
 import type { ChangeEntry } from '../use-entries.ts';
@@ -73,16 +73,26 @@ interface Focused {
   index: number;
 }
 
-/** The title that had the focus last. When it leaves the list, the next one gets the focus. */
-function useFocused(items: Prepared[]) {
+/** The place of the title that had the focus last. It keeps the focus when it moves. When it leaves the list, the next one gets it. */
+function useFocused(grid: RefObject<HTMLElement | null>, items: Prepared[]) {
   const [focused, setFocused] = useState<Focused | null>(null);
   useEffect(() => {
-    if (!focused || !isFocusLost() || items.some(({ title }) => title.id === focused.id)) return;
-    focusCard(items[Math.min(focused.index, items.length - 1)]?.title.id);
+    const onElsewhere = ({ target }: FocusEvent) => {
+      if (!grid.current?.contains(target as Node)) setFocused(null);
+    };
+    document.addEventListener('focusin', onElsewhere);
+    return () => document.removeEventListener('focusin', onElsewhere);
+  }, [grid]);
+  const index = useMemo(() => {
+    const now = focused ? items.findIndex(({ title }) => title.id === focused.id) : -1;
+    return now < 0 ? Math.min(focused?.index ?? -1, items.length - 1) : now;
   }, [items, focused]);
+  useEffect(() => {
+    if (focused && isFocusLost()) focusCard(items[index]?.title.id);
+  }, [items, focused, index]);
   const onFocus = (id: string, index: number) =>
     setFocused((last) => (last?.id === id && last.index === index ? last : { id, index }));
-  return { focused, onFocus };
+  return { index, onFocus };
 }
 
 /** The rows to draw. The one with the focus stays, because the keyboard would otherwise stop scrolling. */
@@ -109,13 +119,13 @@ export const PosterGrid = memo(function PosterGrid({ scroller, items, open, dimB
   const rowHeight = Math.round(((width - GAP * (columns - 1)) / columns) * 1.5) + TEXTS;
   const count = width ? Math.ceil(items.length / columns) : 0;
   useSteadyView(scroller, { columns, rowHeight, top }, items, open);
-  const { focused, onFocus } = useFocused(items);
+  const { index: focused, onFocus } = useFocused(grid, items);
   const rows = useVirtualizer({
     count,
     getScrollElement: () => scroller.current,
     estimateSize: () => rowHeight,
     overscan: 1,
-    rangeExtractor: (range) => rowsFor(range, focused ? Math.floor(focused.index / columns) : -1),
+    rangeExtractor: (range) => rowsFor(range, Math.floor(focused / columns)),
     scrollMargin: top,
   });
   useLayoutEffect(() => rows.measure(), [rows, rowHeight]);
