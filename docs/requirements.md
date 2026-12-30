@@ -14,6 +14,8 @@ This document has five parts:
 - [Development notes](#4-development-notes) list points to handle when development is set up.
 - [Open questions](#5-open-questions) need an answer from the owner.
 
+Ideas for later are in the [backlog](backlog.md).
+
 ## 1. Agreed requirements
 
 ### MVP scope
@@ -115,7 +117,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | DEV-9 | Maintainability and code quality metrics are calculated automatically, including cyclomatic complexity, cognitive complexity, efferent coupling and afferent coupling. |
 | DEV-10 | Generated code is rejected automatically if its quality metrics are not good enough. |
 | DEV-11 | The architecture documentation in `docs/architecture/`, including the metrics, is updated before each pull request. This replaces the earlier idea of generating it in a pre-commit hook. |
-| DEV-12 | Releases are not signed by Apple for now, because the owner is the only user. |
+| DEV-12 | Releases stay unsigned by Apple, also when others start to use the application. New users have to get past a macOS warning at the first start. An Apple developer membership is on the [backlog](backlog.md). *Decided 30 December 2026.* |
 | DEV-13 | The UI library is selected in an architecture decision record (ADR). It compares the alternatives on how well they support fully automated testing by Claude and on user-friendliness. It includes the latest UI frameworks that agents can call directly. |
 | DEV-14 | The end-to-end user acceptance tests click through the screen with Playwright, and their result decides whether a change passes. Agents can also call the application directly, to prepare tests and check the results. |
 | DEV-15 | The UI is built with Electron and React. The reasons and the discarded alternatives are in [ADR 0001](adr/0001-ui-library.md). |
@@ -203,7 +205,7 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 | P-33 | Use GitHub's own checks: code scanning, secret scanning, and Dependabot for vulnerable libraries. | They are [available for public repositories](https://docs.github.com/en/code-security/getting-started/github-security-features). |
 | P-34 | Claude merges a security fix automatically only when all tests and quality checks pass. Otherwise the pull request waits for the owner. | A wrong fix could otherwise break the application without anyone seeing it. |
 | P-35 | Run the automatic fixes with the [Claude Code GitHub Action](https://code.claude.com/docs/en/github-actions.md). | It can run on a schedule. It needs a Claude subscription token or API key stored as a GitHub secret, and each run uses that subscription or is billed. |
-| P-38 | Explain in the release notes how to allow the application at its first start. Look at signing again before sharing the application with others. | macOS [blocks an unsigned application](https://flaviocopes.com/macos-open-anyway/) until the user allows it in System Settings. Signing needs the Apple Developer Program, at [99 USD a year](https://developer.apple.com/help/account/membership/program-enrollment). |
+| P-38 | Explain in the release notes how to allow the application at its first start. | macOS [blocks an unsigned application](https://flaviocopes.com/macos-open-anyway/) until the user allows it in System Settings. Signing is on the [backlog](backlog.md). |
 
 ## 3. Data source comparison
 
@@ -287,4 +289,4 @@ Checked on 29 December 2026 from public documentation.
 
 ## 5. Open questions
 
-1. Will the application later be shared or sold? The owner is the only user right now, but several sources restrict commercial use.
+1. Will the application ever be sold or earn money? Several data sources restrict commercial use.
