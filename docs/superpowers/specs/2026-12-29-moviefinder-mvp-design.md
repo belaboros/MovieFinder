@@ -189,9 +189,13 @@ Scores and styles both come from MDBList, which allows only local caching for 7 
 
 **Restore on a new Mac.** Right after the Google sign-in in setup step 1, the app looks for these files. If it finds them, it restores my entries, preferences and catalogue, and goes straight to the download step. The user does not enter preferences again, so new default values can never replace the saved ones.
 
-**Reading newer data.** The app also reads `my-data.json` in the background at every start, after a takeover, and when the connection returns. It merges the content and updates the window without blocking it.
+*The next three paragraphs changed on 30 December 2026, after Bela described three journeys.*
 
-**Upload.** Read `my-data.json`, merge it with the local data, then write the catalogue and finally `my-data.json`. The catalogue is written only when the local one was refreshed more recently or is for the country in the merged preferences. In a merge, the newest change per title wins (P-12). Preferences are one unit, and the newest wins. Only a confirmed upload clears "changes not uploaded".
+**Start (UJ-1).** The window shows the local list at once. In the background, the app asks Drive whether its files changed since the last synchronization, reads only what did, and updates the window. It then uploads what an earlier exit could not. The same happens after a takeover and when the connection returns.
+
+**Merging.** Whether to synchronize is decided by comparing versions. What wins is decided per title: the newest change (P-12). Preferences, with the country, are one unit, and the newest wins. So nothing is lost when two computers both have changes. `my-data.json` is read again directly before it is written, and it is written last. The catalogue is written only when the local one was refreshed more recently or is for the country in the merged preferences. Only a confirmed upload clears "changes not uploaded".
+
+**By hand (UJ-3).** "Synchronize now" does the same at any time. "Replace the copy in Drive" and "Replace the data on this Mac" make one side equal to the other. If that side has something newer, a warning says what, and Bela must approve. Data on the Mac is set aside before it is replaced.
 
 **One instance.**
 
@@ -199,9 +203,9 @@ Scores and styles both come from MDBList, which allows only local caching for 7 
 - On another computer, a marker renewed in the last five minutes leads to "MovieFinder is open on *name*", with "Use it here" and "Exit" (P-11). After a takeover, the first computer stops editing and says why. Its changes stay on its disk and are merged later.
 - Offline, the app opens and synchronizes later (P-13).
 
-**Start and exit.** At start, a dialog asks whether to refresh. It appears after the list is visible.
+**Refresh at start.** A dialog asks whether to refresh the movie data (DATA-7). It appears after the list is visible.
 
-The app always asks before it exits (STORE-4). If my data or refreshed movie data is not uploaded yet, the dialog says which, and offers "Upload and exit", "Exit without uploading" and "Cancel". If everything is uploaded, it offers "Exit" and "Cancel", as in the prototype. Closing the window and Cmd+Q behave the same way.
+**Exit (UJ-2).** If my data or refreshed movie data is not uploaded yet, the app uploads it without a question and then ends. If that takes longer than 5 seconds, it offers "Exit without uploading" and "Cancel". With nothing to upload, or without Google Drive, it ends at once. Closing the window and Cmd+Q behave the same way.
 
 ## 9. When something goes wrong
 

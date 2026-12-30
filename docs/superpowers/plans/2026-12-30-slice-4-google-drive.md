@@ -4,7 +4,9 @@
 
 **Goal:** Bela's lists, ratings, preferences and catalogue have a lasting copy in Google Drive. A new Mac continues from that copy, and two Macs do not overwrite each other.
 
-**Architecture:** A new module `drive` talks to Google: sign-in, files and the in-use marker. A new module `backup` decides what to upload, merge and restore, and knows `drive` and `store` only through interfaces from `domain`. The rules for merging are pure and live in `domain`. The window asks the questions at start and exit.
+**Bela's goals (30 December 2026):** reliable storage for the data that Bela makes, easy switching between computers, and nothing lost when the laptop is lost. Fast synchronization. Protection against use at the same time is a must. No encryption by MovieFinder: Google protects the files well enough, and the data is not sensitive.
+
+**Architecture:** A new module `drive` talks to Google: sign-in, files and the in-use marker. A new module `backup` decides what to upload, merge and restore, and knows `drive` and `store` only through interfaces from `domain`. The rules for merging are pure and live in `domain`. The window shows what is going on, and asks before something newer is replaced.
 
 **Tech Stack:** As in slice 3. No new library: sign-in and file access use `fetch` and Node's own `http` and `crypto`.
 
@@ -15,12 +17,24 @@
 | Included | Comes in slice 5 |
 |---|---|
 | Connect Google Drive by signing in to Google in the browser | Automatic security fixes by Claude |
-| Upload at any time, with a clear confirmation | |
-| Answer a question at start (refresh) and at exit (upload) | |
+| UJ-1: at start, get what is newer in Drive, without a question | |
+| UJ-2: at exit, upload what is newer on the Mac, without a question | |
+| UJ-3: upload or download by hand at any time, with a warning before something newer is replaced | |
+| Answer the question at start whether to refresh the movie data (DATA-7) | |
 | Set up a new Mac from the copy in Drive, without a new catalogue download | |
 | Be warned when MovieFinder is open on another Mac, and take over | |
 
 The data of 0.3.0 stays. Nothing is downloaded again.
+
+## The three journeys
+
+| Journey | What MovieFinder does |
+|---|---|
+| **UJ-1: start** | Shows the local list at once. In the background it asks Drive when its files changed last, which is one small request. Only when they are newer than the last synchronization does it read them, and it updates the lists on the screen. What an earlier exit could not upload is uploaded now |
+| **UJ-2: exit** | Nothing to upload: it ends at once. Otherwise it shows "Uploading to Google Drive" and ends when Google has confirmed. After 5 seconds it offers "Exit without uploading" and "Cancel". If the upload fails, "Try again" is offered too |
+| **UJ-3: by hand** | "Synchronize now" does the same as start and exit together, and loses nothing. "Replace the copy in Drive" and "Replace the data on this Mac" make one side equal to the other. If that side has something newer, a warning lists it, such as "3 newer changes in Google Drive", and Bela must approve |
+
+**Why not only compare the two times?** Suppose Bela rates a movie on one Mac, and earlier added another to the watchlist on a second Mac that was offline. Each side then has something that the other lacks, and "the newest file wins" would lose one of them. So the times of the files only decide *whether* to synchronize. *What* wins is decided per title: the newest change of each title (P-12). Preferences are one unit.
 
 ## What Bela has to do once
 
@@ -36,7 +50,11 @@ Approving the plan accepts these additions to the design and the prototype.
 | **Access only to files that MovieFinder made** (`drive.file`) | MovieFinder cannot see anything else in Bela's Drive. Google counts this access as [not sensitive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) |
 | **Google Drive can be skipped in setup.** The row stays in Preferences | The app also works without it. The question at exit then says that the data is only on this Mac |
 | **The country belongs to the preferences** when two copies are merged | Without its own time of change, an old copy could bring the old country back. A merge never starts a full download by itself: that costs about 600 of 1,000 requests, so MovieFinder asks first |
-| **No question while the Mac shuts down** | A question would stop the shutdown. The data is safe on the disk, and the next start offers the upload |
+| **Upload at exit without a question,** instead of asking each time (STORE-4) | Bela's journey UJ-2. The question at exit disappears, also when there is nothing to upload |
+| **Replacing keeps a way back.** Before the data on the Mac is replaced, it is set aside there. Google keeps earlier versions of its files for a time | A wrong click must not cost the lists |
+| **The catalogue is uploaded too,** without scores and styles (STORE-3) | Bela's goals name only personal data. But with the catalogue, a new Mac is ready without about 600 of the 1,000 monthly requests |
+| **Offline, the app opens and can be used** (P-13) | Two Macs could then be used at the same time. Merging per title keeps the changes of both |
+| **No upload while the Mac shuts down** | It would hold up the shutdown. The data is safe on the disk, and the next start uploads it |
 | **The tests run once per merge instead of twice** | The release check already runs all tests on `main`. GitHub often has no free Mac |
 
 ## Global Constraints
@@ -45,7 +63,9 @@ Approving the plan accepts these additions to the design and the prototype.
 - `drive` and `backup` depend only on `domain`. `commands` may also use `backup`. The quality check and section 3 of the design get both modules.
 - The client ID, client secret and refresh token are one Keychain item, `MovieFinder-GoogleDrive`. The access token stays in memory. None of them, nor a sign-in code, ever appears in a log, an error message, an address shown to the user, or an answer to the window or the test server.
 - Scores, styles, keywords and Rotten Tomatoes links are never uploaded (STORE-3).
-- An upload happens only after Bela asks for it, or confirms it at exit. The marker is the only thing that is written without asking.
+- A synchronization never replaces something newer. Only the two "Replace" actions can, and only after Bela approves the warning.
+- Times are compared so that a wrong clock on one Mac does no harm: whether Drive changed is decided by Google's version of the file, never by a Mac's clock.
+- Without changes, start costs one small request and exit none. The catalogue is read or sent only when it differs. The usual exit with changes to my data takes at most 3 seconds on Bela's connection, measured in the trial.
 - Nothing in Drive is deleted, except the marker's content at exit. An upload replaces the content of MovieFinder's own files, and Google keeps earlier versions of them for a time.
 - "Uploaded" is shown only after Google has confirmed every file.
 - No click waits for the network. All of Drive's work runs next to browsing.
@@ -56,9 +76,10 @@ Approving the plan accepts these additions to the design and the prototype.
 1. **A change is made while an upload runs.** That change still counts as "not uploaded" afterwards. Test in Task 4.
 2. **An old Mac comes back after weeks.** Its old marks do not replace newer ones, a removed mark stays removed, and its own newer changes are kept. Tests in Tasks 1 and 4.
 3. **A new Mac with default preferences** is connected. The defaults never replace the preferences in Drive. Tests in Tasks 1 and 4.
-4. **The upload breaks between two files,** or Drive is full. Drive still holds a usable copy, and MovieFinder says that the upload is not complete. Test in Task 4.
-5. **The app cannot be left.** Whatever fails (Google, the network, the window), "Exit without uploading" always works, and a frozen window can still be closed. Tests in Task 6.
-6. **A file in Drive is damaged, or made by a newer version.** It is not overwritten without a question, and local data is unchanged. Tests in Tasks 1 and 4.
+4. **"Replace" is really a replacement.** What was replaced does not come back from a third copy or an old Mac later. Test in Task 4.
+5. **The upload breaks between two files,** or Drive is full. Drive still holds a usable copy, and MovieFinder says that the upload is not complete. Test in Task 4.
+6. **The app cannot be left.** Whatever fails (Google, the network, the window), "Exit without uploading" always works, and a frozen window can still be closed. Tests in Task 6.
+7. **A file in Drive is damaged, or made by a newer version.** It is not overwritten without a question, and local data is unchanged. Tests in Tasks 1 and 4.
 
 ## Files
 
@@ -71,9 +92,9 @@ src/drive/marker.ts            which computer uses the app
 src/backup/engine.ts           upload, merge at start, restore, what is not uploaded yet
 src/store/database.ts          export and import of the catalogue, merged entries, state of the copy
 src/secrets/keychain.ts        the item for Google Drive
-src/commands/cloud.ts          connect_drive, disconnect_drive, get_cloud_status, upload, restore, take_over
-src/main/leaving.ts            holds the exit until the user has answered
-src/ui/cloud/*                 UploadPanel, StartDialog, ExitDialog, InUse
+src/commands/cloud.ts          connect_drive, disconnect_drive, get_cloud_status, synchronize, compare_copies, replace_copy, restore, take_over
+src/main/leaving.ts            holds the exit until the upload has ended or the user has decided
+src/ui/cloud/*                 SyncPanel, ReplaceDialog, StartDialog, ExitDialog, InUse
 src/ui/ServiceRows.tsx, setup/ConnectStep.tsx   the Google Drive row becomes real
 tests/stand-in/google.ts       invented Google: sign-in, tokens and Drive files
 tests/acceptance/drive.spec.ts, start-exit.spec.ts, two-macs.spec.ts
@@ -96,13 +117,16 @@ interface CatalogueCopy { version: 1; country: string; refreshed: string; incomp
 readCatalogueCopy(text: string): CatalogueCopy
 
 interface Marker { computer: string; name: string; renewed: string }
+replaceMyData(old: MyData, by: MyData, now: Date): MyData           // equal to `by`, with times that also win against older copies
+newerThan(one: MyData, other: MyData): { titles: number; preferences: boolean }   // for the warning
+
 isInUse(marker: Marker | null, me: string, now: Date): boolean      // renewed by another computer in the last 5 minutes
 
 interface CloudStatus {
   connection: 'none' | 'connected' | 'expired' | 'offline';
   account: string | null;
   running: 'reading' | 'uploading' | 'restoring' | null;
-  lastUpload: string | null;
+  lastSynchronized: string | null;
   waiting: { myData: number; movieData: boolean };                  // not uploaded yet
   usedBy: string | null;                                            // the other computer after a takeover
   error: string | null;
@@ -120,6 +144,8 @@ interface CloudStatus {
 | A time in the future | From a Mac with a wrong clock: more than a day ahead counts as now, so that it does not win for ever |
 | Damaged copy | Sound entries are read, and `isDamaged` is true. A newer version is refused with "made by a newer version of MovieFinder" |
 | Catalogue copy | Contains no scores, styles or Rotten Tomatoes links. A title that cannot be read is skipped and counted, with the 5% limit of the design |
+| Replacing | The result has the marks of the other copy. An entry that exists only in the old one becomes empty. Merged later with either old copy, the result stays the same |
+| Newer than | Counts titles with a newer and different change, and says whether the preferences are newer |
 | In use | Another computer 4 minutes ago: yes. 6 minutes ago, or this computer: no |
 
 - [ ] **Step 2:** Run `npm test`. Expected: FAIL.
@@ -174,8 +200,9 @@ interface SignIn {
 type FileName = 'my-data.json' | 'catalogue.json.gz' | 'in-use.json'
 interface DriveFiles {
   account(): Promise<string>
-  read(name: FileName): Promise<{ content: Buffer; changed: string } | null>
-  write(name: FileName, content: Buffer): Promise<void>             // resolves when Google has confirmed size and checksum
+  versions(): Promise<Partial<Record<FileName, { version: string; changed: string }>>>   // one request for all files
+  read(name: FileName): Promise<{ content: Buffer; version: string } | null>
+  write(name: FileName, content: Buffer): Promise<{ version: string }>   // resolves when Google has confirmed size and checksum
 }
 interface InUseMarker { claim(): Promise<Marker | null>; takeOver(): Promise<void>; release(): Promise<void>; onLost(listener: (by: string) => void): void }
 ```
@@ -202,7 +229,7 @@ interface InUseMarker { claim(): Promise<Marker | null>; takeOver(): Promise<voi
 - [ ] **Step 4:** Run the tests. Expected: PASS.
 - [ ] **Step 5:** Commit "Add files and the in-use marker in Google Drive".
 
-### Task 4: Upload, merge and restore
+### Task 4: Synchronize, replace and restore
 
 **Files:** Create `src/backup/engine.ts`, `src/commands/cloud.ts`, with tests. Modify `src/store/database.ts`, `src/domain/services.ts`, `src/sync/engine.ts`, `src/main/connect.ts`, the quality settings
 
@@ -211,51 +238,61 @@ interface InUseMarker { claim(): Promise<Marker | null>; takeOver(): Promise<voi
 ```ts
 interface Backup {
   status(): CloudStatus
-  readNewer(): Promise<void>      // merges my-data.json from Drive into the local data
-  upload(): Promise<void>
+  synchronize(): Promise<void>    // reads and merges what is newer in Drive, then uploads what is newer here
+  compare(): Promise<{ newerHere: Newer; newerInDrive: Newer }>
+  replace(side: 'drive' | 'mac', approved: Newer): Promise<void>    // fails when more has become newer than was approved
   restore(): Promise<{ found: boolean; country: string | null; titles: number }>
   takeOver(): Promise<void>
   stop(): Promise<void>
 }
 // Store, added:
 mergeMine(other: MyData): { changed: boolean }
+replaceMine(other: MyData): void               // first writes my-data-before-<time>.json next to the database
 exportCatalogue(): CatalogueCopy | null
 importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only the scores are missing
 ```
 
 - "Not uploaded yet" is kept as a counter of changes in the saved state. An upload clears only what it has sent. The tables do not change, so 0.3.0 can still open the database.
-- Upload order: read and merge `my-data.json`, then the catalogue when the local one is newer or for the merged country, and `my-data.json` last.
+- `Newer` is `{ titles: number; preferences: boolean; movieData: boolean }`.
+- Order of a synchronization: read and merge `my-data.json`, then the catalogue when the local one is newer or for the merged country, and `my-data.json` last.
 
 - [ ] **Step 1: Write the failing tests**
 
 | Test | Assertion |
 |---|---|
-| Upload | Both files arrive. Nothing waits afterwards. A second upload does not send an unchanged catalogue |
+| Nothing changed | One request at start, none at exit |
+| Only Drive is newer (UJ-1) | It is read, and nothing is sent back. A newer catalogue for the same country is taken over as well, and only the scores are downloaded |
+| Only the Mac is newer (UJ-2) | Both files arrive. Nothing waits afterwards. An unchanged catalogue is not sent |
+| Replace the copy in Drive, or the data on the Mac (UJ-3) | Both sides are equal afterwards. Without newer changes, no approval is needed. A change that arrives after the warning leads to a new warning |
+| After "Replace", an old Mac comes back | What was replaced stays replaced |
 | Change during an upload | It still waits afterwards |
 | Upload breaks after the catalogue | `my-data.json` in Drive is unchanged, everything still waits, and the next upload succeeds |
-| Two Macs, each with changes to different titles | After both have uploaded and read, both have all changes |
+| Two Macs, each with changes to different titles | After both have synchronized, both have all changes, also when both changed since the last time |
 | Damaged or newer file in Drive | Upload stops with a clear text. Local data and the file are unchanged |
 | Restore on an empty Mac | Entries, preferences and titles are there. The Streaming Availability count stays at 0, and the scores are downloaded |
 | Restore with a catalogue older than 31 days | The titles are visible, and the next refresh says that it needs a full download |
 | Restore breaks, or the app ends in the middle | Setup starts again at the same step, without half a catalogue |
 | Merge brings another country | The local list stays until Bela confirms. A catalogue for that country in Drive is used instead of a download |
-| Offline | `readNewer` is tried again when the connection is back. Nothing waits for it |
+| Offline | The synchronization is tried again when the connection is back. Nothing waits for it |
 
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Implement.
 - [ ] **Step 4:** Run `npm test && npm run quality`. Expected: PASS.
-- [ ] **Step 5:** Commit "Add upload, merge and restore".
+- [ ] **Step 5:** Commit "Add synchronizing, replacing and restoring".
 
-### Task 5: Connecting, uploading and restoring in the window
+### Task 5: Google Drive in the window
 
-**Files:** Create `src/ui/cloud/UploadPanel.tsx`, `tests/acceptance/drive.spec.ts`. Modify `ServiceRows.tsx`, `setup/*`, `Preferences.tsx`, `Sidebar.tsx`
+**Files:** Create `src/ui/cloud/SyncPanel.tsx`, `ReplaceDialog.tsx`, `tests/acceptance/drive.spec.ts`. Modify `ServiceRows.tsx`, `setup/*`, `Preferences.tsx`, `Sidebar.tsx`
 
 - [ ] **Step 1: Write the failing acceptance tests**
 
 | Test | Assertion |
 |---|---|
 | `STORE-6: connect Google Drive` | In setup and in Preferences: ID and secret, then "Sign in with Google", then "Connected as" with the account. "Cancel" works while the browser is open |
-| `STORE-5: upload at any time` | Progress, then "Uploaded" with the time. Browsing goes on meanwhile |
+| `STORE-5: synchronize at any time` | Progress, then "Synchronized" with the time. Browsing goes on meanwhile |
+| `UJ-1: newer data from Drive appears after the start` | The list is visible first. The marks and preferences change on the screen without a restart, and the place in the list stays |
+| `UJ-3: replace the copy in Drive` | The warning says what is newer there. "Cancel" changes nothing |
+| `UJ-3: replace the data on this Mac` | The same warning for this Mac, and the lists on the screen change |
 | `STORE-3: scores and styles stay on the Mac` | The files at the stand-in contain neither |
 | `P-15: my data is part of every upload` | Marks, ratings, lists and preferences are in the file |
 | `P-17: a new Mac continues from Drive` | Setup goes from the first step to the download of scores. My lists, preferences and the catalogue are there |
@@ -269,7 +306,7 @@ importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only t
 - [ ] **Step 4:** Run the tests. Expected: PASS.
 - [ ] **Step 5:** Commit "Add Google Drive to setup and Preferences".
 
-### Task 6: Questions at start and exit, and a second Mac
+### Task 6: Start, exit and a second Mac
 
 **Files:** Create `src/main/leaving.ts`, `src/ui/cloud/StartDialog.tsx`, `ExitDialog.tsx`, `InUse.tsx`, `tests/acceptance/start-exit.spec.ts`, `two-macs.spec.ts`. Modify `src/main/index.ts`, `src/bridge/*`
 
@@ -278,30 +315,32 @@ importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only t
 | Test | Assertion |
 |---|---|
 | `DATA-7: asks at start whether to refresh` | After the list is visible. It says how old the data is. Not asked when a download already runs or no list exists |
-| `P-16: offers a skipped upload at the next start` | In the same dialog, not in a second one |
-| `STORE-4: asks before exit` | The same for closing the window, Cmd+Q and the menu. It names what is not uploaded. "Cancel" returns to the same place |
-| `Everything is uploaded` | "Exit" and "Cancel" only |
-| `Without Google Drive` | The question says that the data is only on this Mac |
+| `P-16: uploads at the next start what is still waiting` | After a crash and after "Exit without uploading" |
+| `UJ-2: uploads at exit` | The same for closing the window, Cmd+Q and the menu. The app ends after Google has confirmed, without a question |
+| `Nothing to upload` | The app ends at once |
+| `A slow upload at exit` | After 5 seconds, "Exit without uploading" and "Cancel". "Cancel" returns to the same place |
+| `Without Google Drive` | The app ends at once. The side bar says that the data is only on this Mac |
 | `The upload fails at exit` | "Try again", "Exit without uploading" and "Cancel" |
 | `The window does not answer` | The app still ends |
 | `RUN-1: MovieFinder is open on another Mac` | "MovieFinder is open on" with the name, "Use it here" and "Exit". Titles cannot be changed before the answer |
 | `After a takeover` | The first Mac stops editing within a minute and a bit, says why, and offers "Use it here". Its own changes are merged, not lost |
+| `RUN-1: only once on one Mac` | Opening the app again shows the window that is open |
 | `P-13: offline` | The app opens at once and says that Drive could not be checked |
-| `Exit during an upload or a refresh` | The upload is finished or stopped as Bela chooses. The refresh continues at the next start |
+| `Exit during a refresh` | My data is uploaded. The refresh continues at the next start |
 
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
-- [ ] **Step 3:** Implement. The two Macs in the tests are two data folders with one invented Google. Existing tests end the app through a helper that answers the question.
+- [ ] **Step 3:** Implement. The two Macs in the tests are two data folders with one invented Google. Existing tests run without Google Drive, so the app still ends at once.
 - [ ] **Step 4:** Run all acceptance tests and the speed tests. Expected: PASS, with the start within 3 s although Drive is slow.
-- [ ] **Step 5:** Commit "Ask at start and exit, and protect against two computers".
+- [ ] **Step 5:** Commit "Synchronize at start and exit, and protect against two computers".
 
 ### Task 7: Documentation, trial and version 0.4.0
 
-**Files:** Create `docs/google-drive.md`. Modify `docs/architecture/*` with its diagrams, `README.md`, `docs/first-start.md`, `package.json`, `.github/workflows/ci.yml`, sections 3, 4, 7, 8 and 12 of the design
+**Files:** Create `docs/google-drive.md`. Modify `docs/architecture/*` with its diagrams, `README.md`, `docs/first-start.md`, `package.json`, `.github/workflows/ci.yml`, sections 3, 4, 7 and 12 of the design
 
 - [ ] **Step 1:** Write the guide with the exact names on Google's pages. Update every architecture page, and redraw the context, component and runtime diagrams with Diagram Design.
 - [ ] **Step 2:** Tests run on pull requests and in the release check, no longer a second time on `main`.
 - [ ] **Step 3:** All acceptance tests on Bela's Mac, in a temporary clone.
-- [ ] **Step 4: Trial on Bela's Mac with the real Google Drive.** Copy the data folder to a safe place first. Bela creates the Google project with the guide and signs in. Upload, and check the files in Drive.
+- [ ] **Step 4: Trial on Bela's Mac with the real Google Drive.** Copy the data folder to a safe place first. Bela creates the Google project with the guide and signs in. Synchronize, and check the files in Drive. Measure start and exit, with and without changes.
 - [ ] **Step 5: Trial of a "new Mac".** A second, empty data folder on the same Mac restores from Drive. Expected: 11,075 titles or the number after the latest refresh, the same lists, no catalogue request, and about 62 MDBList requests. Then both run at once, to see the takeover. Record sizes and times in section 12 of the design.
 - [ ] **Step 6:** Fresh review of the whole branch, one pass of fixes, and all checks on GitHub.
 - [ ] **Step 7:** Set version 0.4.0. Ask Bela about merging. The merge publishes the release when all checks are green.
