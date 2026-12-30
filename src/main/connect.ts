@@ -5,7 +5,7 @@ import { myDataCommands } from '../commands/my-data.ts';
 import { pageCommands } from '../commands/pages.ts';
 import type { AnyCommand } from '../commands/registry.ts';
 import { serviceCommands } from '../commands/services.ts';
-import { ServiceError, type ServiceId } from '../domain/request.ts';
+import { ServiceError, type ServiceId, type ServiceName } from '../domain/request.ts';
 import type { Secrets, Sync } from '../domain/services.ts';
 import type { SyncStatus } from '../domain/sync-status.ts';
 import { createPosters, type Posters } from '../posters/posters.ts';
@@ -32,7 +32,7 @@ interface Options {
 
 /** Asks the Keychain once per key, not once per request. */
 function remembering(secrets: Secrets): Secrets {
-  const known = new Map<ServiceId, string>();
+  const known = new Map<ServiceName, string>();
   return {
     async read(service) {
       const key = known.get(service) ?? (await secrets.read(service));
@@ -42,6 +42,10 @@ function remembering(secrets: Secrets): Secrets {
     async save(service, key) {
       await secrets.save(service, key);
       known.set(service, key);
+    },
+    async remove(service) {
+      await secrets.remove(service);
+      known.delete(service);
     },
   };
 }

@@ -54,3 +54,11 @@ test('notices when the key was not saved', async () => {
   const keychain = createKeychain({ tool: '/bin/false' });
   await expect(keychain.save('scores', 'key-12345')).rejects.toThrow('macOS did not allow');
 });
+
+test('removes an item, also when it is already gone', async () => {
+  start({ items: [{ service: 'MovieFinder-GoogleDrive', account: 'bela', key: 'abc-12345' }] });
+  const keychain = createKeychain({ tool });
+  await keychain.remove('drive');
+  await keychain.remove('drive');
+  expect(content().items).toEqual([]);
+});

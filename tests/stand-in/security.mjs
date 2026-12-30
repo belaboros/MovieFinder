@@ -17,6 +17,12 @@ if (args[0] === 'find-generic-password') {
   if (!item) process.exit(44);
   if (args.includes('-w')) console.log(item.key);
   else console.log(`keychain: "x"\nattributes:\n    "acct"<blob>=${JSON.stringify(item.account)}\n    "svce"<blob>="${item.service}"`);
+} else if (args[0] === 'delete-generic-password') {
+  const rest = data.items.filter((i) => i.service !== option(args, '-s'));
+  const isKnown = rest.length < data.items.length;
+  data.items = rest;
+  save();
+  if (!isKnown) process.exit(44);
 } else if (args[0] === '-i') {
   // Quoted words with backslashes, as the real tool reads them.
   const words = [...readFileSync(0, 'utf8').matchAll(/"((?:[^"\\]|\\.)*)"|(\S+)/g)].map((m) => m[2] ?? m[1].replace(/\\(.)/g, '$1'));

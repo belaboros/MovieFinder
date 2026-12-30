@@ -1,6 +1,6 @@
 import type { Entry } from './entry.ts';
 import type { Preferences } from './preferences.ts';
-import type { Reason, ServiceId } from './request.ts';
+import type { Reason, ServiceId, ServiceName } from './request.ts';
 import type { Job, Step, SyncStatus } from './sync-status.ts';
 import type { ListedTitle } from './title-list.ts';
 import type { Kind, Title, TitleScores } from './title.ts';
@@ -40,8 +40,9 @@ export interface ScoreService {
 }
 
 export interface Secrets {
-  read(service: ServiceId): Promise<string | null>;
-  save(service: ServiceId, key: string): Promise<void>;
+  read(service: ServiceName): Promise<string | null>;
+  save(service: ServiceName, key: string): Promise<void>;
+  remove(service: ServiceName): Promise<void>;
 }
 
 /** Where the movie data stands. It survives an exit or a crash. */

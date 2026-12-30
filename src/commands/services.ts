@@ -5,7 +5,7 @@ import { cleanKey } from '../domain/title.ts';
 import type { AnyCommand } from './registry.ts';
 
 interface Options {
-  secrets: Secrets;
+  secrets: Pick<Secrets, 'read' | 'save'>;
   /** Fails when the service does not accept the key. */
   checkKey(service: ServiceId, key: string): Promise<void>;
   countries(): Promise<Country[]>;

@@ -1,5 +1,5 @@
 import type { Secrets, Sync, TitleDetails } from '../domain/services.ts';
-import { ServiceError, type ServiceId } from '../domain/request.ts';
+import { ServiceError, type ServiceId, type ServiceName } from '../domain/request.ts';
 import { NO_ENTRY, type Entry } from '../domain/entry.ts';
 import { FIRST_PREFERENCES } from '../domain/preferences.ts';
 import type { ListedTitle } from '../domain/title-list.ts';
@@ -9,8 +9,8 @@ import { pageCommands } from './pages.ts';
 import { createRegistry } from './registry.ts';
 import { serviceCommands } from './services.ts';
 
-function setUp(keys: Partial<Record<ServiceId, string>> = {}) {
-  const secrets: Secrets = {
+function setUp(keys: Partial<Record<ServiceName, string>> = {}) {
+  const secrets: Pick<Secrets, 'read' | 'save'> = {
     read: async (service) => keys[service] ?? null,
     save: async (service, key) => void (keys[service] = key),
   };
