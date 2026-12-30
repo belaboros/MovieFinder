@@ -405,7 +405,7 @@ describe('RUN-1: two computers', () => {
     one.mark('1');
     await two.backup.takeOver();
     expect(two.backup.status().usedBy).toBeNull();
-    await vi.waitFor(() => expect(one.backup.status().usedBy).toBe('Two'));
+    await vi.waitFor(() => expect(one.backup.status().usedBy).toBe('Two'), 5000);
     const uploads = count('PATCH /upload');
     await one.backup.synchronize();
     expect(count('PATCH /upload')).toBe(uploads);

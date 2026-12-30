@@ -1,9 +1,20 @@
 #!/usr/bin/env node
 // Stands in for the Mac's `security` tool. Keeps invented keys in the file STAND_IN_KEYCHAIN, as
 // { items: [{ service, account, key }], calls: [[argument, ...]], refuse: boolean }.
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 
 const file = process.env.STAND_IN_KEYCHAIN;
+// MovieFinder reads several keys at the same time, and each call rewrites the file. The real Keychain takes care of that.
+const lock = `${file}.lock`;
+for (;;) {
+  try {
+    mkdirSync(lock);
+    break;
+  } catch {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5);
+  }
+}
+process.on('exit', () => rmdirSync(lock));
 const data = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { items: [], calls: [] };
 const args = process.argv.slice(2);
 data.calls.push(args);
