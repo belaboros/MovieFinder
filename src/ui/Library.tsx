@@ -7,7 +7,7 @@ import type { ListedTitle } from '../domain/title-list.ts';
 import { findView } from '../domain/views.ts';
 import { Browse } from './browse/Browse.tsx';
 import { Details } from './browse/Details.tsx';
-import { focusCard } from './browse/focus.ts';
+import { focusCard, isFocusLost } from './browse/focus.ts';
 import { useBrowse, useYears } from './browse/use-browse.ts';
 import { PreferencesView } from './preferences/Preferences.tsx';
 import { Sidebar } from './Sidebar.tsx';
@@ -77,6 +77,10 @@ export function Library(props: Props) {
   const numbers = useMemo(() => sizes(titles, hideBlacklisted), [titles, hideBlacklisted]);
   const close = useDetails(chosen, onAction);
   const view = findView(chosen.view);
+  // So that the keys for scrolling work from the start.
+  useEffect(() => {
+    if (isFocusLost()) scroller.current?.focus();
+  }, []);
   const opened = chosen.open === null ? undefined : titles.find(({ id }) => id === chosen.open);
 
   const shown = result.shown.length;

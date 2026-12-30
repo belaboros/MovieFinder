@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
-import { useVirtualizer } from '@tanstack/react-virtual';
+import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual';
 import type { Prepared } from '../../domain/browse.ts';
 import type { ChangeEntry } from '../use-entries.ts';
 import { Card } from './Card.tsx';
@@ -68,18 +68,28 @@ function useSteadyView(scroller: RefObject<HTMLElement | null>, { columns, rowHe
   }, [scroller, columns, rowHeight, top, items, open]);
 }
 
-/** When the title with the focus leaves the list, the next one gets it. */
-function useNextFocus(items: Prepared[]) {
-  const focused = useRef<{ id: string; index: number }>(null);
+interface Focused {
+  id: string;
+  index: number;
+}
+
+/** The title that had the focus last. When it leaves the list, the next one gets the focus. */
+function useFocused(items: Prepared[]) {
+  const [focused, setFocused] = useState<Focused | null>(null);
   useEffect(() => {
-    const last = focused.current;
-    if (!last || !isFocusLost() || items.some(({ title }) => title.id === last.id)) return;
-    focused.current = null;
-    focusCard(items[Math.min(last.index, items.length - 1)]?.title.id);
-  }, [items]);
-  return (id: string, index: number) => {
-    focused.current = { id, index };
-  };
+    if (!focused || !isFocusLost() || items.some(({ title }) => title.id === focused.id)) return;
+    focusCard(items[Math.min(focused.index, items.length - 1)]?.title.id);
+  }, [items, focused]);
+  const onFocus = (id: string, index: number) =>
+    setFocused((last) => (last?.id === id && last.index === index ? last : { id, index }));
+  return { focused, onFocus };
+}
+
+/** The rows to draw. The one with the focus stays, because the keyboard would otherwise stop scrolling. */
+function rowsFor(range: Range, focusedRow: number): number[] {
+  const rows = defaultRangeExtractor(range);
+  if (focusedRow < 0 || focusedRow >= range.count || rows.includes(focusedRow)) return rows;
+  return [...rows, focusedRow].sort((a, b) => a - b);
 }
 
 interface Props {
@@ -99,12 +109,13 @@ export const PosterGrid = memo(function PosterGrid({ scroller, items, open, dimB
   const rowHeight = Math.round(((width - GAP * (columns - 1)) / columns) * 1.5) + TEXTS;
   const count = width ? Math.ceil(items.length / columns) : 0;
   useSteadyView(scroller, { columns, rowHeight, top }, items, open);
-  const setFocused = useNextFocus(items);
+  const { focused, onFocus } = useFocused(items);
   const rows = useVirtualizer({
     count,
     getScrollElement: () => scroller.current,
     estimateSize: () => rowHeight,
     overscan: 1,
+    rangeExtractor: (range) => rowsFor(range, focused ? Math.floor(focused.index / columns) : -1),
     scrollMargin: top,
   });
   useLayoutEffect(() => rows.measure(), [rows, rowHeight]);
@@ -119,7 +130,7 @@ export const PosterGrid = memo(function PosterGrid({ scroller, items, open, dimB
           style={{ transform: `translateY(${index * rowHeight}px)`, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
         >
           {items.slice(index * columns, (index + 1) * columns).map((item, column) => (
-            <div key={item.title.id} role="listitem" aria-setsize={items.length} aria-posinset={index * columns + column + 1} onFocus={() => setFocused(item.title.id, index * columns + column)}>
+            <div key={item.title.id} role="listitem" aria-setsize={items.length} aria-posinset={index * columns + column + 1} onFocus={() => onFocus(item.title.id, index * columns + column)}>
               <Card
                 item={item}
                 isOpen={item.title.id === open}
