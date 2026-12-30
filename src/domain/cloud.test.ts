@@ -1,4 +1,3 @@
-import { expect, test } from 'vitest';
 import { isInUse, readCatalogueCopy, toCopiedTitle } from './cloud.ts';
 
 const title = (id: string) => ({

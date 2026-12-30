@@ -163,6 +163,7 @@ export async function startGoogle({ port = 0 } = {}): Promise<Google> {
 
   function withFile(file: StoredFile, request: IncomingMessage, url: URL, body: Buffer, response: ServerResponse): void {
     const type = url.searchParams.get('uploadType');
+    if (request.method === 'GET' && url.searchParams.get('alt') !== 'media') return send(response, 200, describe(file));
     if (request.method === 'GET') {
       response.writeHead(200, { 'content-type': file.mimeType, date: new Date(Date.now() + clock.ahead).toUTCString() });
       return void response.end(file.content);

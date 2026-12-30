@@ -1,4 +1,3 @@
-import { describe, expect, test } from 'vitest';
 import { changeEntry, NO_ENTRY, type Entry } from './entry.ts';
 import { mergeMyData, newerThan, readMyData, replaceMyData, type MyData } from './my-data.ts';
 import { FIRST_PREFERENCES } from './preferences.ts';
