@@ -28,5 +28,5 @@
 - Google offers no way to write a file only if nobody else changed it. If two Macs upload within the same second, one change may be missing in Drive until the other Mac synchronizes again. It is never lost on that Mac.
 - Other programs of the same user can also read the keys through the `security` tool. The design accepts this, because Electron's stricter storage needs a signed application.
 - MDBList takes its key only as part of the address. The connection is encrypted, and the address is never logged.
-- The application is not signed by Apple, so macOS warns at the first start. The owner accepted this because there is only one user (DEV-12).
+- The application is not signed by Apple, so macOS warns at the first start. The owner decided to keep it this way, also for other users (DEV-12).
 - There are no automatic updates. A new version has to be downloaded.
