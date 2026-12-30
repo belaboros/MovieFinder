@@ -103,6 +103,15 @@ docs/google-drive.md           the guide for Bela
 
 ---
 
+### Differences found while building
+
+- There is no separate `restore`. Synchronizing on a new Mac does the same.
+- What still waits is found by comparing the data with what was sent last, not with a counter. A change made during an upload then waits by itself.
+- The warning before "Replace" covers titles and preferences. For the movie data the newest list always wins, because nothing in it is made by hand.
+- The start asks for the marker as well as the file versions, so it costs a few small requests instead of one.
+- A refresh that was interrupted by the exit does not go on by itself. The question at the next start offers it again.
+- After a busy or unreachable Google, the start is tried again every minute, so that the marker is not forgotten.
+
 ### Task 1: Rules for merging, in `domain`
 
 **Files:** Modify `src/domain/my-data.ts`, `src/store/second-copy.ts`. Create `src/domain/cloud.ts`, with tests
@@ -326,7 +335,7 @@ importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only t
 | `After a takeover` | The first Mac stops editing within a minute and a bit, says why, and offers "Use it here". Its own changes are merged, not lost |
 | `RUN-1: only once on one Mac` | Opening the app again shows the window that is open |
 | `P-13: offline` | The app opens at once and says that Drive could not be checked |
-| `Exit during a refresh` | My data is uploaded. The refresh continues at the next start |
+| `Exit during a refresh` | My data is uploaded. The next start offers the refresh again |
 
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Implement. The two Macs in the tests are two data folders with one invented Google. Existing tests run without Google Drive, so the app still ends at once.
