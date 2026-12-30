@@ -16,7 +16,27 @@ The diagram shows the same action, opening the watchlist, started in two ways.
 
 Both ways end in `applyViewAction`. A direct call still skips the button, so it cannot show that a person is able to click it. That is why only the Playwright tests, which click, decide whether a change passes ([ADR 0001](../adr/0001-ui-library.md)).
 
+The filters, the sort order and the open title work in the same way, through `set_filters`, `clear_filters`, `set_order` and `open_title`. The window filters the titles itself, so no filter waits for the main process.
+
 Actions on data work in a similar way. The window and the test server both call the command registry, which checks the input before it runs the command. The commands are in `src/commands`.
+
+## Marking a title
+
+![A change is saved before the window shows it, and can be undone](diagrams/my-data.svg)
+
+| Component | Role in this flow |
+|---|---|
+| Bela | Clicks "Watchlist" on a card, and perhaps "Undo" |
+| `ui` | Calls the command, shows the answer on that one title, and offers "Undo" for 7 seconds |
+| `commands` | Applies the rules between the lists. For example, a watched title leaves the watchlist |
+| `store` | Saves the change in the database before it answers, so a crash loses nothing |
+| `my-data.json` | The second copy. It is written within a second of a change, and when the application ends. At each start, the application takes over what is newer in it |
+
+"Undo" sends the earlier state of that title, so it never touches other titles. A refresh or another country never changes these entries. A title that has left Apple TV stays in the lists with a note.
+
+## Showing a poster
+
+The window asks for `app://moviefinder/posters/<title id>` and never learns the outside address. `main` hands the request to `posters`, which reads the kept file or downloads it once. The window also says when a poster has left the view, so that it is not downloaded any more. Above 300 MB, the posters that were not used for the longest time are removed. Without a poster, the card shows the name of the title.
 
 ## A refresh
 
@@ -48,8 +68,10 @@ It has two halves. The included titles and their scores come first and are shown
 | The saved position is refused | It is tried once more. Then the current phase starts again, once |
 | No requests left this month | The job stops. The download continues next month |
 | More than 5% of the titles cannot be read | The job stops and publishes nothing, because the service has probably changed |
-| The new list is empty, or less than half of the old one | It is not published |
-| The database file is damaged | It is set aside, not deleted, and the setup starts again |
+| The new list is empty, or less than half of the old one for the same country | It is not published |
+| The database file is damaged | It is set aside, not deleted. The lists, ratings and preferences come back from the second copy, and the movie data is downloaded again |
+| A poster cannot be downloaded | The card shows the name. It is tried again after 10 minutes at the earliest |
+| A download for another country stops | The old list stays. The user can continue, or keep the old country without a new request |
 
 A download loses its saved position only when it is finished, when it is older than 31 days, or when its result cannot be used. This matters because the free plan allows less than two full downloads a month.
 

@@ -1,12 +1,18 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import type { Entry } from '../domain/entry.ts';
 import type { SyncStatus } from '../domain/sync-status.ts';
-import type { TitleRow } from '../domain/title.ts';
+import type { ListedTitle } from '../domain/title-list.ts';
 import { call } from './call.ts';
 
-export type ListedTitle = Omit<TitleRow, 'overview'>;
+export interface MovieData {
+  status: SyncStatus | null;
+  titles: ListedTitle[] | null;
+  /** Shows a change that is already saved. */
+  showEntry(id: string, entry: Entry): void;
+}
 
 /** The state of the movie data, kept up to date by messages from the main process. */
-export function useSync(): { status: SyncStatus | null; titles: ListedTitle[] | null } {
+export function useSync(): MovieData {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [titles, setTitles] = useState<ListedTitle[] | null>(null);
   const version = status?.listVersion;
@@ -29,5 +35,8 @@ export function useSync(): { status: SyncStatus | null; titles: ListedTitle[] | 
     };
   }, [version]);
 
-  return { status, titles };
+  const showEntry = useCallback((id: string, entry: Entry) => {
+    setTitles((list) => list && list.map((title) => (title.id === id ? { ...title, entry } : title)));
+  }, []);
+  return { status, titles, showEntry };
 }

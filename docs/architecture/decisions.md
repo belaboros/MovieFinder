@@ -8,6 +8,8 @@
 | React | Mature accessible components | Svelte, Vue (ADR 0001) |
 | TypeScript 6 | One language on both sides, with checked messages between them. Version 7 is not supported by typescript-eslint yet | JavaScript: no type checks. Rust or Swift: a second language |
 | React Aria Components | Keyboard and screen reader support is built in, and clear roles help the tests | Own controls: easy to get wrong |
+| Filtering in the window | The rules are pure functions in `domain`, and one pass over 11,000 titles takes a few milliseconds | Filtering in SQLite: every click would wait for the main process |
+| A second copy of the user's data as `my-data.json` | A damaged database must not cost the lists and ratings. Google Drive will use the same format | Only the database: nothing to restore from until slice 4 |
 | TanStack Virtual | Draws only the visible rows of a long list | Drawing all rows: slow with 11,000 titles |
 | SQLite, built into Node | Saves safely after every page, and needs no extra library. Only `store` uses it, because Node still calls it a release candidate | better-sqlite3: must be compiled for each Electron version. JSON files: a crash can damage them |
 | The Mac's `security` tool | Reads the Keychain items that the user made by hand, and works in an app without an Apple signature | Electron's own storage: tied to the signature, which an unsigned app does not keep |

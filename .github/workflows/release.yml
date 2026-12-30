@@ -1,13 +1,14 @@
 name: Release
 
-# Pushing a tag such as v0.1.0 publishes a release. A manual run and a pull request only build and check it.
+# A new version number on main is published when every check and scan is green.
+# A manual run and a pull request build and check, but never publish.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
   pull_request:
     paths:
-      - .github/workflows/release.yml
+      - .github/workflows/**
       - build/**
       - electron-builder.yml
       - electron.vite.config.ts
@@ -19,27 +20,88 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
-  tag:
-    if: github.event_name == 'push'
+  version:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      # Whether there is something to build: always for a try, and on main only for a version without a release.
+      build: ${{ steps.version.outputs.build }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="v$(node -p "require('./package.json').version")"
+          released="$(gh api --paginate "repos/$GITHUB_REPOSITORY/tags" --jq '.[].name')"
+          build=true
+          if [ "$GITHUB_EVENT_NAME" = push ] && grep -qxF "$tag" <<< "$released"; then build=false; fi
+          { echo "tag=$tag"; echo "build=$build"; } | tee -a "$GITHUB_OUTPUT"
+
+  # Not called "checks": when it is skipped on a pull request, it would count as the required check of that name.
+  all-tests:
+    needs: version
+    if: github.event_name != 'pull_request' && needs.version.outputs.build == 'true'
+    uses: ./.github/workflows/ci.yml
+
+  code-scan:
+    needs: version
+    if: github.event_name != 'pull_request' && needs.version.outputs.build == 'true'
+    permissions:
+      contents: read
+      security-events: write
+    uses: ./.github/workflows/codeql.yml
+
+  # The scan itself is green when it has found something, so its findings are counted here.
+  code-findings:
+    needs: code-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      security-events: read
+    steps:
+      - name: The code scan has no open finding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/code-scanning/alerts?state=open&ref=$GITHUB_REF&per_page=100" \
+            --jq '.[] | "\(.rule.id) \(.most_recent_instance.location.path)"' > open.txt
+          cat open.txt
+          test ! -s open.txt
+
+  libraries-and-secrets:
+    needs: version
+    if: needs.version.outputs.build == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: The tag matches package.json and is on main
-        run: |
-          test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-
-  # Not called "checks": when it is skipped on a pull request, it would count as the required check of that name.
-  all-tests:
-    if: github.event_name != 'pull_request'
-    uses: ./.github/workflows/ci.yml
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+      - name: No library has a known vulnerability, however small
+        run: npm audit --package-lock-only --audit-level=low
+      - name: No key or password in any commit
+        run: >
+          docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" -e GIT_CONFIG_COUNT=1
+          -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner
 
   package:
+    needs: version
+    if: needs.version.outputs.build == 'true'
     runs-on: macos-latest
     timeout-minutes: 20
     steps:
@@ -71,13 +133,14 @@ jobs:
 
   publish:
     if: github.event_name == 'push'
-    needs: [tag, all-tests, package]
+    needs: [version, all-tests, code-scan, code-findings, libraries-and-secrets, package]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
       contents: write
     env:
       GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.version.outputs.tag }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -89,4 +152,4 @@ jobs:
       - name: Publish the release
         run: |
           { cat docs/first-start.md; printf '\n## SHA-256\n\n```\n'; cat dist/SHA256SUMS.txt; printf '```\n'; } > notes.md
-          gh release create "$GITHUB_REF_NAME" dist/* --verify-tag --title "MovieFinder $GITHUB_REF_NAME" --notes-file notes.md --generate-notes
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --title "MovieFinder $TAG" --notes-file notes.md --generate-notes

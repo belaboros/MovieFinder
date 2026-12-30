@@ -72,12 +72,12 @@ test('downloads included titles with their scores before the rest', async () => 
   const release = service.hold('/shows/search/filters', (r) => r.query.catalogs === 'apple.rent,apple.buy');
   sync.start('nl');
   await vi.waitFor(() => expect(sync.status()).toMatchObject({ step: 'store', incomplete: true }));
-  expect(store.rows()).toHaveLength(23);
-  expect(store.rows().filter((r) => r.scores.imdb !== undefined)).toHaveLength(22); // one has no TMDB id
+  expect(store.list()).toHaveLength(23);
+  expect(store.list().filter((r) => r.scores.imdb !== undefined)).toHaveLength(22); // one has no TMDB id
   release();
   await sync.idle();
-  expect(store.rows()).toHaveLength(68);
-  expect(store.rows().some((r) => r.isNew)).toBe(false);
+  expect(store.list()).toHaveLength(68);
+  expect(store.list().some((r) => r.isNew)).toBe(false);
   expect(sync.status()).toMatchObject({ state: 'ready', country: 'nl', job: null, incomplete: false, newTitles: 0, error: null, read: 69 });
   expect(sync.status().requestsLeft).toBe(1000 - ALL_PAGES);
   expect(seen.at(-1)).toEqual(sync.status());
@@ -86,7 +86,7 @@ test('downloads included titles with their scores before the rest', async () => 
 test('continues after a stop, without asking for finished pages again', async () => {
   const undisturbed = await downloaded();
   expect(undisturbed.status().state).toBe('ready');
-  const expected = store.rows();
+  const expected = store.list();
   store.close();
   await service.close();
 
@@ -104,7 +104,7 @@ test('continues after a stop, without asking for finished pages again', async ()
   third.resume();
   await third.idle();
   expect(pagesAskedFor()).toEqual(['apple.rent 20:1', 'apple.rent 40:1']);
-  expect(store.rows()).toEqual(expected);
+  expect(store.list()).toEqual(expected);
 });
 
 /** The held request of the crashed app would hold the new one as well, so the service starts again too. */
@@ -156,7 +156,7 @@ test('a position that stays refused does not use up the free requests', async ()
     await sync.idle();
   }
   expect(service.requests).toHaveLength(used);
-  expect(store.rows()).toHaveLength(23);
+  expect(store.list()).toHaveLength(23);
 });
 
 /** Whatever goes wrong at the third page, no finished page may be asked for again. */
@@ -182,7 +182,7 @@ test.each(PROBLEMS)('keeps the position of a download: $name', async ({ cause, b
   await sync.idle();
   expect(pagesAskedFor()).toEqual(['apple.rent 20:1', 'apple.rent 40:1']);
   expect(sync.status()).toMatchObject({ state: 'ready', incomplete: false, read: 69 });
-  expect(store.rows()).toHaveLength(68);
+  expect(store.list()).toHaveLength(68);
 });
 
 test.each([
@@ -205,7 +205,7 @@ test.each([
   sync.refresh();
   await sync.idle();
   expect(pagesAskedFor()).toEqual(['apple.rent 40:1']);
-  expect(store.rows()).toHaveLength(68);
+  expect(store.list()).toHaveLength(68);
 });
 
 test('stops when the service sends the same position twice', async () => {
@@ -223,7 +223,7 @@ test('an empty answer never replaces the list', async () => {
   service.fail({ path: SEARCH, status: 200, answer: { shows: [], hasMore: false }, times: 2 });
   sync.refresh();
   await sync.idle();
-  expect(store.rows()).toHaveLength(68);
+  expect(store.list()).toHaveLength(68);
   expect(sync.status()).toMatchObject({ state: 'stopped', canContinue: false, needsFullDownload: true, error: { reason: 'data' } });
 });
 
@@ -233,15 +233,15 @@ test.each([503, 500])('an outage of the scores (%i) does not waste what was read
   sync.start('nl');
   await sync.idle();
   // The last step asks for all scores, so the ones that failed at first are there now.
-  expect(store.rows().filter((r) => r.scores.imdb !== undefined)).toHaveLength(67);
+  expect(store.list().filter((r) => r.scores.imdb !== undefined)).toHaveLength(67);
   expect(sync.status()).toMatchObject({ state: 'ready', scoresMissing: false, error: null });
 
   service.fail({ path: '/tmdb/movie', status });
   service.change('new', added('900'));
   sync.refresh();
   await sync.idle();
-  expect(store.rows()).toHaveLength(69);
-  expect(store.rows().filter((r) => r.scores.imdb !== undefined)).toHaveLength(67);
+  expect(store.list()).toHaveLength(69);
+  expect(store.list().filter((r) => r.scores.imdb !== undefined)).toHaveLength(67);
   expect(sync.status()).toMatchObject({ state: 'ready', scoresMissing: true, newTitles: 1, error: { service: 'scores' } });
 });
 
@@ -256,6 +256,82 @@ test('a stop during the last page of a step keeps that step', async () => {
   sync.resume();
   await sync.idle();
   expect(pagesAskedFor()).toHaveLength(ALL_PAGES);
+});
+
+test('going back to the old country needs no request', async () => {
+  const sync = await downloaded();
+  const { lastRefresh } = sync.status();
+  service.fail({ path: SEARCH, status: 403, after: 1 });
+  sync.start('at');
+  await sync.idle();
+  expect(sync.status()).toMatchObject({ state: 'stopped', country: 'nl', loadingCountry: 'at', canContinue: true });
+  expect(store.list()).toHaveLength(68);
+  service.requests.length = 0;
+  sync.start('nl');
+  await sync.idle();
+  expect(service.requests).toEqual([]);
+  expect(sync.status()).toMatchObject({ state: 'ready', country: 'nl', loadingCountry: null, lastRefresh, canContinue: false, error: null });
+});
+
+test('changing the country keeps my entries, and shows the new list only when it is complete', async () => {
+  const sync = await downloaded();
+  const [first] = store.list();
+  store.saveEntry(first!.id, { watched: true, rating: 3, onWatchlist: false, onBlacklist: false });
+  const release = service.hold(SEARCH, (r) => r.query.country === 'at' && r.query.catalogs === 'apple.rent,apple.buy');
+  sync.start('at');
+  await vi.waitFor(() => expect(store.state().phase).toBeGreaterThan(0));
+  expect(sync.status()).toMatchObject({ country: 'nl', loadingCountry: 'at' });
+  release();
+  await sync.idle();
+  expect(sync.status()).toMatchObject({ state: 'ready', country: 'at', loadingCountry: null });
+  expect(store.entry(first!.id)).toMatchObject({ watched: true, rating: 3 });
+});
+
+test('a country with a much smaller list replaces the old one, and nothing is called new', async () => {
+  const sync = await downloaded();
+  service.elsewhere.at = inventTitles(10).concat(added('900'));
+  sync.start('at');
+  await sync.idle();
+  expect(sync.status()).toMatchObject({ state: 'ready', country: 'at', newTitles: 0, error: null });
+  expect(store.list()).toHaveLength(11);
+  expect(store.list().some(({ isNew }) => isNew)).toBe(false);
+});
+
+test('a much smaller list for the same country is refused', async () => {
+  const sync = await downloaded();
+  later = 32 * DAY;
+  service.elsewhere.nl = inventTitles(10);
+  sync.refresh();
+  await sync.idle();
+  expect(sync.status()).toMatchObject({ state: 'stopped', error: { reason: 'data' } });
+  expect(store.list()).toHaveLength(68);
+});
+
+test('going back to a half downloaded country needs no request, and says that it is incomplete', async () => {
+  const sync = await begin();
+  service.fail({ path: SEARCH, status: 403, after: 2 });
+  sync.start('nl');
+  await sync.idle();
+  sync.start('at');
+  await sync.idle();
+  service.requests.length = 0;
+  sync.start('nl');
+  await sync.idle();
+  expect(service.requests).toEqual([]);
+  expect(sync.status()).toMatchObject({ country: 'nl', loadingCountry: null, incomplete: true, needsFullDownload: true });
+});
+
+test('downloads everything when the user asks for it after an unfinished change of country', async () => {
+  const sync = await downloaded();
+  service.fail({ path: SEARCH, status: 200, answer: { shows: [], hasMore: false }, times: 2 });
+  sync.start('at');
+  await sync.idle();
+  later = 32 * DAY;
+  service.requests.length = 0;
+  sync.refresh();
+  await sync.idle();
+  expect(pagesAskedFor().length).toBeGreaterThan(2);
+  expect(sync.status()).toMatchObject({ state: 'ready', country: 'nl', tooOld: false });
 });
 
 test('a failed download for another country does not mix two lists', async () => {
@@ -276,7 +352,7 @@ test('stops at the monthly limit, keeps what has arrived, and continues next mon
   sync.start('nl');
   await sync.idle();
   expect(sync.status()).toMatchObject({ state: 'stopped', incomplete: true, error: { reason: 'limit', service: 'catalogue' } });
-  expect(store.rows()).toHaveLength(23);
+  expect(store.list()).toHaveLength(23);
 
   service.requests.length = 0;
   store.close();
@@ -290,7 +366,7 @@ test('stops at the monthly limit, keeps what has arrived, and continues next mon
   sync.resume();
   await sync.idle();
   expect(sync.status()).toMatchObject({ state: 'ready', incomplete: false });
-  expect(store.rows()).toHaveLength(68);
+  expect(store.list()).toHaveLength(68);
 });
 
 test('an unfinished download of more than 31 days ago starts again', async () => {
@@ -307,7 +383,7 @@ test('an unfinished download of more than 31 days ago starts again', async () =>
   await sync.idle();
   expect(pagesAskedFor()[0]).toBe('apple.subs start');
   expect(sync.status()).toMatchObject({ state: 'ready', incomplete: false });
-  expect(store.rows()).toHaveLength(67);
+  expect(store.list()).toHaveLength(67);
 });
 
 test('a refresh adds, changes and removes titles', async () => {
@@ -322,7 +398,7 @@ test('a refresh adds, changes and removes titles', async () => {
   sync.refresh();
   await sync.idle();
 
-  const byId = new Map(store.rows().map((r) => [r.id, r]));
+  const byId = new Map(store.list().map((r) => [r.id, r]));
   expect(byId.get('900')).toMatchObject({ isNew: true, scores: { imdb: 40 } });
   expect(byId.get(inStore.id)).toMatchObject({ offer: 'included', isNew: false });
   expect(byId.has(first!.id)).toBe(false);
@@ -342,7 +418,7 @@ test('a refresh renews all scores', async () => {
   sync.refresh();
   await sync.idle();
   expect(sync.status().scoresExpired).toBe(false);
-  expect(store.rows().filter((r) => r.scores.imdb !== undefined)).toHaveLength(67);
+  expect(store.list().filter((r) => r.scores.imdb !== undefined)).toHaveLength(67);
 });
 
 test('the next refresh finds what changed during a download', async () => {
@@ -353,10 +429,10 @@ test('the next refresh finds what changed during a download', async () => {
   service.change('new', added('900'));
   release();
   await sync.idle();
-  expect(store.rows().some((r) => r.id === '900')).toBe(false);
+  expect(store.list().some((r) => r.id === '900')).toBe(false);
   sync.refresh();
   await sync.idle();
-  expect(store.rows().some((r) => r.id === '900')).toBe(true);
+  expect(store.list().some((r) => r.id === '900')).toBe(true);
 });
 
 test('downloads everything again when the last refresh is too long ago', async () => {
@@ -368,22 +444,22 @@ test('downloads everything again when the last refresh is too long ago', async (
   const release = service.hold('/shows/search/filters', (r) => r.query.catalogs === 'apple.rent,apple.buy');
   sync.refresh();
   await vi.waitFor(() => expect(sync.status().step).toBe('store'));
-  expect(store.rows()).toHaveLength(68);
-  expect(store.rows().some((r) => r.id === '900')).toBe(false);
+  expect(store.list()).toHaveLength(68);
+  expect(store.list().some((r) => r.id === '900')).toBe(false);
   release();
   await sync.idle();
-  expect(store.rows()).toHaveLength(68);
-  expect(store.rows().some((r) => r.id === '1')).toBe(false);
+  expect(store.list()).toHaveLength(68);
+  expect(store.list().some((r) => r.id === '1')).toBe(false);
   expect(sync.status()).toMatchObject({ state: 'ready', tooOld: false, newTitles: 1 });
 });
 
 test('a lost connection leaves the list as it was', async () => {
   const sync = await downloaded();
-  const before = [store.rows(), store.state().lastRefresh];
+  const before = [store.list(), store.state().lastRefresh];
   await service.close();
   sync.refresh();
   await sync.idle();
-  expect([store.rows(), store.state().lastRefresh]).toEqual(before);
+  expect([store.list(), store.state().lastRefresh]).toEqual(before);
   expect(sync.status()).toMatchObject({ state: 'stopped', error: { reason: 'offline', service: 'catalogue' } });
 });
 
@@ -392,14 +468,14 @@ const withBadTitles = (bad: number) => inventTitles(100).map((t, i) => (i >= 100
 test('accepts five unreadable titles in a hundred, and logs them', async () => {
   const sync = await downloaded(withBadTitles(5).map((t) => ({ ...t, options: ['subscription'] })));
   expect(sync.status().state).toBe('ready');
-  expect(store.rows()).toHaveLength(95);
+  expect(store.list()).toHaveLength(95);
   expect(log.join('\n')).toContain('5 titles could not be read');
 });
 
 test('stops at six unreadable titles in a hundred', async () => {
   const sync = await downloaded(withBadTitles(6).map((t) => ({ ...t, options: ['subscription'] })));
   expect(sync.status()).toMatchObject({ state: 'stopped', error: { reason: 'data' } });
-  expect(store.rows()).toEqual([]);
+  expect(store.list()).toEqual([]);
 });
 
 test('runs one job at a time', async () => {
@@ -422,7 +498,7 @@ test('shows titles without scores when the key for the scores is wrong', async (
   scoresKey = 'wrong-key-1';
   sync.start('nl');
   await sync.idle();
-  expect(store.rows()).toHaveLength(68);
+  expect(store.list()).toHaveLength(68);
   expect(sync.status()).toMatchObject({ state: 'ready', scoresExpired: true, error: { reason: 'key', service: 'scores' } });
   expect(service.requests.filter((r) => r.path.startsWith('/tmdb'))).toHaveLength(1);
 });

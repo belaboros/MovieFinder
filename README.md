@@ -2,7 +2,7 @@
 
 A Mac application that helps you find the next movie or series to watch.
 
-**Status:** version 0.2.0 downloads the Apple TV titles of your country with their scores, and shows them as a plain list. Filters and your own lists come next.
+**Status:** version 0.3.0 shows the Apple TV titles of your country with posters and scores. You can filter and sort them, and keep a watchlist, a blacklist, watched titles and ratings on your Mac. The copy in Google Drive comes next.
 
 - [Download the latest release](https://github.com/belaboros/MovieFinder/releases/latest) and see [how to install it](docs/first-start.md)
 - [Requirements](docs/requirements.md)
@@ -23,7 +23,7 @@ You need Node.js 24 or later.
 | `npm run metrics:write` | Updates the metrics page |
 | `npm run package:mac` | Builds the `.dmg` and `.zip`, on a Mac |
 
-[Releasing a version](docs/releasing.md) is automatic after a tag.
+[Releasing a version](docs/releasing.md) is automatic after a merge with a new version number, when all checks and security scans are green.
 
 ### Let Claude use the application directly
 

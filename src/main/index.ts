@@ -2,16 +2,19 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { app, ipcMain, shell, type BrowserWindow } from 'electron';
-import { CHANNEL, parseViewState, type ViewState } from '../bridge/contract.ts';
+import { CHANNEL, type ViewState } from '../bridge/contract.ts';
+import { parseViewState } from '../bridge/view-state.ts';
+import { FIRST_ORDER, NO_FILTERS } from '../domain/browse.ts';
 import { appInfoCommand } from '../commands/app-info.ts';
 import { createRegistry, type Registry } from '../commands/registry.ts';
+import type { Posters } from '../posters/posters.ts';
 import { connect, type Addresses } from './connect.ts';
 import { setMenu } from './menu.ts';
 import { runSmokeTest, SMOKE_OPTION } from './smoke.ts';
 import { bringToFront, openWindow, registerPages, servePages } from './window.ts';
 
 let window: BrowserWindow | undefined;
-let viewState: ViewState = { view: 'browse' };
+let viewState: ViewState = { view: 'browse', filters: NO_FILTERS, order: FIRST_ORDER, open: null, shown: 0 };
 let screenIsDrawn = () => {};
 const firstScreen = new Promise<void>((done) => (screenIsDrawn = done));
 const isSmokeTest = process.argv.includes(SMOKE_OPTION);
@@ -20,12 +23,13 @@ const NOWHERE = 'http://127.0.0.1:9';
 
 /** Tests and the start check must never reach the real services or the user's Keychain. */
 function addresses(): Addresses {
-  const safe = { catalogueUrl: NOWHERE, scoresUrl: NOWHERE, securityTool: '/nowhere/security' };
+  const safe = { catalogueUrl: NOWHERE, scoresUrl: NOWHERE, securityTool: '/nowhere/security', posterOrigin: NOWHERE };
   if (__TEST_BUILD__) {
     return {
       catalogueUrl: process.env.MOVIEFINDER_CATALOGUE_URL ?? safe.catalogueUrl,
       scoresUrl: process.env.MOVIEFINDER_SCORES_URL ?? safe.scoresUrl,
       securityTool: process.env.MOVIEFINDER_SECURITY_TOOL ?? safe.securityTool,
+      posterOrigin: process.env.MOVIEFINDER_POSTER_ORIGIN ?? safe.posterOrigin,
     };
   }
   return isSmokeTest ? safe : {};
@@ -33,8 +37,8 @@ function addresses(): Addresses {
 
 const HOUR = 60 * 60 * 1000;
 
-function connectBridge(): Registry {
-  const { commands, sync } = connect({
+function connectBridge(): { registry: Registry; posters: Posters } {
+  const { commands, sync, posters, close } = connect({
     folder: app.getPath('userData'),
     addresses: addresses(),
     onStatus: (status) => window?.webContents.send(CHANNEL.syncStatus, status),
@@ -54,7 +58,12 @@ function connectBridge(): Registry {
     viewState = parseViewState(state) ?? viewState;
     screenIsDrawn();
   });
-  return registry;
+  // A job that still runs would write to the closed file, so it is told to stop. It continues at the next start.
+  app.on('will-quit', () => {
+    void sync.stop();
+    close();
+  });
+  return { registry, posters };
 }
 
 /** Lets Claude call the app directly. Vite removes this function from release builds. */
@@ -75,9 +84,9 @@ async function openTestServer(registry: Registry): Promise<void> {
 
 async function start(): Promise<void> {
   await app.whenReady();
-  servePages();
   setMenu();
-  const registry = connectBridge();
+  const { registry, posters } = connectBridge();
+  servePages(posters);
   if (__TEST_BUILD__) await openTestServer(registry);
   window = openWindow();
   if (isSmokeTest) {

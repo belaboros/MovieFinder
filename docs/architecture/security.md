@@ -8,13 +8,14 @@
 | Someone uses the test server | It exists only in test builds, listens only on the same Mac, and needs a token | Acceptance tests |
 | The released application is started as a plain Node program, debugged or changed | Electron's settings for this are switched off, and it loads only its original packaged code | Release check |
 | Developer tools open by accident | The menu does not offer them | Acceptance test |
-| A library has a known weakness | `npm audit`, Dependabot and CodeQL | GitHub |
-| A key ends up in the public repository | Keys stay in the macOS Keychain. Tests use invented keys and stand-in services | Review, and secret scanning once it is on |
+| A library or our own code has a known weakness | A release is published only when `npm audit` and CodeQL have no open finding on that commit. Dependabot proposes updates | [Release workflow](../releasing.md) |
+| A key ends up in the public repository | Keys stay in the macOS Keychain. Tests use invented keys and stand-in services | GitHub refuses a push with a known kind of key, and gitleaks checks all commits before a release |
 | A key is shown or logged | Errors never contain an address or a key. No answer to the window contains a key | Unit and acceptance tests |
 | Another program reads a key from the list of running programs | Keys go to the `security` tool through its input, not on its command line | Unit test |
 | A test uses the real services or keys | Test builds and the start check use an address that leads nowhere, unless a test gives another one. Release builds ignore such settings | Acceptance test |
 | A service sends harmful or odd data | Every title is checked. Links are kept only when they lead to the expected site | Unit tests |
-| The window opens a harmful page | It can only name one of three known pages. The main process holds the addresses | Unit test |
+| A poster address leads somewhere else | Posters come only from the service's own picture server, over an encrypted connection, with at most 2 MB each and only as pictures. A redirect to another server is refused | Unit tests |
+| The window opens a harmful page | It can only name one of three known pages, or a title. The main process holds or builds the addresses, which lead only to the known sites | Unit test |
 
 ## Known limits
 

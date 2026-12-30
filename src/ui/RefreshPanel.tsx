@@ -1,41 +1,25 @@
 import { useState } from 'react';
-import { Button, Dialog, Heading, Modal, ProgressBar } from 'react-aria-components';
+import { Button, ProgressBar } from 'react-aria-components';
 import type { SyncStatus } from '../domain/sync-status.ts';
 import { call } from './call.ts';
-import { count, FULL_DOWNLOAD, needsKey, sinceRefresh, stepText } from './texts.ts';
+import { ConfirmDownload } from './ConfirmDownload.tsx';
+import { count, needsKey, sinceRefresh, stepText } from './texts.ts';
 
 const refresh = () => void call('refresh_movie_data');
 
 function DownloadAgain({ status, onClose }: { status: SyncStatus; onClose(): void }) {
   return (
-    <Modal isOpen onOpenChange={onClose} isDismissable className="modal">
-      <Dialog role="alertdialog">
-        <Heading slot="title">Download everything again?</Heading>
-        <p>
-          {status.tooOld
-            ? 'The last refresh was more than 31 days ago, so MovieFinder cannot get only the changes.'
-            : 'The last download did not finish and cannot go on from where it stopped.'}{' '}
-          A full download needs about{' '}
-          {FULL_DOWNLOAD} requests. You have {status.requestsLeft.toLocaleString('en')} of 1,000 left this month.
-        </p>
-        {status.requestsLeft < FULL_DOWNLOAD && <p>That may not be enough. The download would then continue next month.</p>}
-        <div className="actions">
-          <Button
-            className="primary"
-            autoFocus
-            onPress={() => {
-              refresh();
-              onClose();
-            }}
-          >
-            Download everything
-          </Button>
-          <Button className="secondary" onPress={onClose}>
-            Cancel
-          </Button>
-        </div>
-      </Dialog>
-    </Modal>
+    <ConfirmDownload
+      title="Download everything again?"
+      action="Download everything"
+      status={status}
+      onConfirm={refresh}
+      onClose={onClose}
+    >
+      {status.tooOld
+        ? 'The last refresh was more than 31 days ago, so MovieFinder cannot get only the changes.'
+        : 'The last download did not finish and cannot go on from where it stopped.'}
+    </ConfirmDownload>
   );
 }
 

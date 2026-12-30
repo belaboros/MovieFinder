@@ -2,7 +2,7 @@
 
 MovieFinder is a desktop application for the Mac. It helps one user find the next movie or series to watch.
 
-**Status:** version 0.2.0 downloads the real catalogue and shows it as a plain list. The parts marked "planned" are designed but not built. The [MVP design](../superpowers/specs/2026-12-29-moviefinder-mvp-design.md) describes them.
+**Status:** version 0.3.0 downloads the real catalogue, shows it with posters and filters, and keeps the user's lists, ratings and preferences on this Mac. The parts marked "planned" are designed but not built. The [MVP design](../superpowers/specs/2026-12-29-moviefinder-mvp-design.md) describes them.
 
 ## The main ideas
 
@@ -22,7 +22,7 @@ MovieFinder is a desktop application for the Mac. It helps one user find the nex
 | Claude | Tests the application by direct calls, in test builds only | Now |
 | MovieFinder | The Electron application | Now |
 | macOS Keychain | Keeps the keys of the data services | Now |
-| Streaming Availability | Says which titles Apple TV offers in the user's country | Now |
+| Streaming Availability | Says which titles Apple TV offers in the user's country, and supplies the posters | Now |
 | MDBList | Supplies the five scores, and the keywords for the styles | Now |
 | Google Drive | Will keep a lasting copy of the user's own data | Planned, slice 4 |
 
@@ -31,7 +31,7 @@ MovieFinder is a desktop application for the Mac. It helps one user find the nex
 | Page | Question it answers |
 |---|---|
 | [Components](components.md) | Which modules are there, and who may use whom? |
-| [Runtime](runtime.md) | What happens at a click, a download and a refresh? |
+| [Runtime](runtime.md) | What happens at a click, a change to my lists, a download and a refresh? |
 | [Decisions](decisions.md) | Why these languages, libraries and services? |
 | [Quality](quality.md) | How does the code stay easy to change? |
 | [Metrics](metrics.md) | What are the numbers today? |

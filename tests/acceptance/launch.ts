@@ -1,8 +1,8 @@
 import { join, resolve } from 'node:path';
-import { _electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { openStore } from '../../src/store/database.ts';
 import type { SyncState } from '../../src/domain/services.ts';
-import type { Title } from '../../src/domain/title.ts';
+import type { Title, TitleScores } from '../../src/domain/title.ts';
 import type { StandIn } from '../stand-in/server.ts';
 import { temporaryFolder } from '../support/temp-folder.ts';
 
@@ -23,32 +23,51 @@ export function appEnv(userData: string, env: Record<string, string> = {}): Reco
   return { ...(process.env as Record<string, string>), MOVIEFINDER_USER_DATA: userData, ...env };
 }
 
-/** Makes the app start with a finished download of invented titles, instead of the setup. */
-export function fillStore(userData: string, count = 3, state: Partial<SyncState> = {}, fetchedAt = new Date()): void {
+type Known = Partial<Title> & Partial<Pick<TitleScores, 'scores' | 'styles'>>;
+
+const inventTitle = (i: number): Title => ({
+  id: String(i + 1),
+  kind: i % 3 ? 'movie' : 'series',
+  imdbId: `tt${i + 1}`,
+  tmdbId: i + 1,
+  name: `Saved title ${String(i + 1).padStart(5, '0')}`,
+  year: 1970 + (i % 57),
+  overview: 'An invented story. '.repeat(20),
+  genres: ['Drama'],
+  poster: null,
+  offer: i % 2 ? 'store' : 'included',
+});
+
+/** Makes the app start with a finished download of these titles. What is left out is invented. */
+export function fillWith(userData: string, known: Known[], state: Partial<SyncState> = {}, fetchedAt = new Date()): void {
   const store = openStore(join(userData, 'moviefinder.db'), () => fetchedAt);
-  const titles = Array.from({ length: count }, (_, i): Title => ({
-    id: String(i + 1),
-    kind: i % 3 ? 'movie' : 'series',
-    imdbId: `tt${i + 1}`,
-    tmdbId: i + 1,
-    name: `Saved title ${String(i + 1).padStart(5, '0')}`,
-    year: 1970 + (i % 57),
-    overview: 'An invented story. '.repeat(20),
-    genres: ['Drama'],
-    poster: null,
-    offer: i % 2 ? 'store' : 'included',
-  }));
+  const titles = known.map((given, i) => {
+    const title = { ...inventTitle(i), ...given };
+    delete title.scores;
+    delete title.styles;
+    return title;
+  });
   store.savePage(titles, {});
-  store.publish('add', { markNew: false, state: { country: 'nl', lastRefresh: new Date().toISOString(), ...state } });
-  store.saveScores(titles.map(({ kind, tmdbId }) => ({ kind, tmdbId: tmdbId ?? 0, scores: { imdb: 70 }, styles: [], rottenTomatoes: null })));
+  store.publish('add', { markNew: false, state: { country: 'nl', listCountry: 'nl', lastRefresh: new Date().toISOString(), ...state } });
+  store.saveScores(
+    titles.map(({ kind, tmdbId }, i) => {
+      const { scores = { imdb: 70 }, styles = [] } = known[i] ?? {};
+      return { kind, tmdbId: tmdbId ?? 0, scores, styles, rottenTomatoes: null };
+    }),
+  );
   store.close();
 }
+
+/** The same with invented titles only. */
+export const fillStore = (userData: string, count = 3, state: Partial<SyncState> = {}, fetchedAt = new Date()): void =>
+  fillWith(userData, Array.from({ length: count }, () => ({})), state, fetchedAt);
 
 /** Points the app to the stand-in services and an invented Keychain. */
 export function standInEnv(service: StandIn, userData: string): Record<string, string> {
   return {
     MOVIEFINDER_CATALOGUE_URL: service.catalogueUrl,
     MOVIEFINDER_SCORES_URL: service.scoresUrl,
+    MOVIEFINDER_POSTER_ORIGIN: service.catalogueUrl,
     MOVIEFINDER_SECURITY_TOOL: resolve(APP_ROOT, 'tests/stand-in/security.mjs'),
     STAND_IN_KEYCHAIN: join(userData, 'keychain.json'),
   };
@@ -67,6 +86,23 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
   if (!opts.fresh && !opts.userData) fillStore(userData);
   const app = await _electron.launch({ args: [...extraArgs, APP_ROOT], env: appEnv(userData, opts.env) });
   const window = await app.firstWindow();
-  await window.getByRole('main').waitFor();
+  await window.getByRole('main').waitFor({ timeout: 10_000 });
   return { app, window, userData };
+}
+
+/**
+ * Focuses the element and presses the key once the page rests. The focus itself scrolls the element into view, and
+ * Chromium drops the scrolling of a key that is pressed before that has been drawn. No person is that fast.
+ */
+export async function pressAtRest(target: Locator, key: string): Promise<void> {
+  await target.focus();
+  await target.evaluate(async () => {
+    const main = document.querySelector('main');
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    for (let still = 0, last = -1; still < 5; await frame()) {
+      still = main?.scrollTop === last ? still + 1 : 0;
+      last = main?.scrollTop ?? last;
+    }
+  });
+  await target.press(key);
 }

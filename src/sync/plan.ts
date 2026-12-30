@@ -61,7 +61,7 @@ export function tooManySkipped({ read, skipped }: Pick<SyncState, 'read' | 'skip
   return (atTheEnd || all >= 100) && skipped > all * 0.05;
 }
 
-/** An empty or much smaller list is a fault of the service, not news. */
-export function looksWrong({ staging, titles }: { staging: number; titles: number }, read: number, mode: 'add' | 'replace') {
-  return read === 0 || (mode === 'replace' && staging < titles / 2);
+/** An empty or much smaller list is a fault of the service, not news. Another country may well have a smaller one. */
+export function looksWrong({ staging, titles }: { staging: number; titles: number }, read: number, mayShrink: boolean) {
+  return read === 0 || (!mayShrink && staging < titles / 2);
 }

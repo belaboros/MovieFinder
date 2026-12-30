@@ -1,6 +1,9 @@
+import type { Entry } from './entry.ts';
+import type { Preferences } from './preferences.ts';
 import type { Reason, ServiceId } from './request.ts';
 import type { Job, Step, SyncStatus } from './sync-status.ts';
-import type { Kind, Title, TitleRow, TitleScores } from './title.ts';
+import type { ListedTitle } from './title-list.ts';
+import type { Kind, Title, TitleScores } from './title.ts';
 
 /** One page of an answer. `next` is the position of the following page. */
 export interface Page<T> {
@@ -69,6 +72,14 @@ export interface SyncState {
   stopped: { reason: Reason; service: ServiceId; at: string } | null;
 }
 
+export interface TitleDetails {
+  name: string;
+  overview: string;
+  poster: string | null;
+  imdbId: string | null;
+  rottenTomatoes: string | null;
+}
+
 export interface Store {
   state(): SyncState;
   saveState(change: Partial<SyncState>): void;
@@ -83,7 +94,14 @@ export interface Store {
   saveScores(scores: TitleScores[]): void;
   removeExpiredScores(): number;
   hasScores(): boolean;
-  rows(): TitleRow[];
+  /** All titles on offer in alphabetical order, and those that are gone but on one of the user's lists. */
+  list(): ListedTitle[];
+  title(id: string): TitleDetails | null;
+  entry(id: string): Entry;
+  /** Throws for an unknown title. */
+  saveEntry(id: string, entry: Entry): void;
+  preferences(): Preferences;
+  savePreferences(preferences: Preferences): void;
   countRequest(service: ServiceId): void;
   requestsThisMonth(service: ServiceId): number;
   saveKeywordCounts(counts: Record<string, number>): void;

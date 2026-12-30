@@ -1,12 +1,14 @@
-import { Button } from 'react-aria-components';
 import type { SyncStatus } from '../domain/sync-status.ts';
 import { VIEWS, type ViewId } from '../domain/views.ts';
 import { RefreshPanel } from './RefreshPanel.tsx';
+import { count } from './texts.ts';
 
 interface Props {
   current: ViewId;
   version: string;
   status: SyncStatus;
+  /** How many titles each view has. */
+  sizes: Partial<Record<ViewId, number>>;
   onOpen(view: ViewId): void;
 }
 
@@ -30,21 +32,26 @@ export function Brand() {
   );
 }
 
-export function Sidebar({ current, version, status, onOpen }: Props) {
+export function Sidebar({ current, version, status, sizes, onOpen }: Props) {
   return (
     <aside className="side">
       <Brand />
       <nav aria-label="Main">
-        {VIEWS.map((view) => (
-          <Button
-            key={view.id}
-            className="nav-item"
-            onPress={() => onOpen(view.id)}
-            {...(view.id === current ? { 'aria-current': 'page' as const } : {})}
-          >
-            {view.label}
-          </Button>
-        ))}
+        {VIEWS.map(({ id, label }) => {
+          const size = sizes[id];
+          return (
+            <button
+              key={id}
+              className="nav-item"
+              onClick={() => onOpen(id)}
+              aria-current={id === current ? 'page' : undefined}
+              aria-description={size === undefined ? undefined : count(size, 'title')}
+            >
+              {label}
+              <span aria-hidden="true">{size?.toLocaleString('en')}</span>
+            </button>
+          );
+        })}
       </nav>
       <RefreshPanel status={status} onOpenKeys={() => onOpen('preferences')} />
       <p className="version">{version && `Version ${version}`}</p>

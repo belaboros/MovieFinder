@@ -15,12 +15,13 @@ Each module is a folder in `src/`. [`quality/modules.json`](../../quality/module
 | `domain` | Both | Types, pure rules, and the interfaces of the services below. It reads and writes nothing itself |
 | `catalogue` | Main process | Reads the Apple TV titles from Streaming Availability |
 | `scores` | Main process | Reads scores and keywords from MDBList |
-| `store` | Main process | Keeps the movie data in a local SQLite database |
+| `posters` | Main process | Downloads the posters when they come into view, and keeps up to 300 MB of them |
+| `store` | Main process | Keeps the movie data, the user's lists and ratings, and the preferences in a local SQLite database, with a second copy of what cannot be downloaded again |
 | `secrets` | Main process | Keeps the service keys in the macOS Keychain |
 | `sync` | Main process | Runs the first download and the refreshes, and continues them after a stop |
 | `commands` | Main process | One function per action on data. The registry checks the name and the input of every call |
 | `bridge` | Both | The names and types of the messages, and the script that offers them to the window |
-| `ui` | Window | The React screens, and the actions that change what is shown |
+| `ui` | Window | The React screens, and the actions that change what is shown. It searches, filters and sorts by itself, with rules from `domain` |
 | `test-server` | Main process | Lets Claude call the application directly through MCP. Left out of release builds |
 | `main` | Main process | Creates the other modules and connects them. Also the window, the single instance, start and exit |
 
