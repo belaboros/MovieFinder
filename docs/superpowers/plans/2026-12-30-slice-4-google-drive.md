@@ -1,0 +1,313 @@
+# Slice 4: Google Drive Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Bela's lists, ratings, preferences and catalogue have a lasting copy in Google Drive. A new Mac continues from that copy, and two Macs do not overwrite each other.
+
+**Architecture:** A new module `drive` talks to Google: sign-in, files and the in-use marker. A new module `backup` decides what to upload, merge and restore, and knows `drive` and `store` only through interfaces from `domain`. The rules for merging are pure and live in `domain`. The window asks the questions at start and exit.
+
+**Tech Stack:** As in slice 3. No new library: sign-in and file access use `fetch` and Node's own `http` and `crypto`.
+
+**Spec:** [MVP design](../specs/2026-12-29-moviefinder-mvp-design.md), slice 4 of section 13. Section 8 gives the rules, and sections 7, 9 and 10 the screens, problems and security.
+
+## What Bela can do afterwards
+
+| Included | Comes in slice 5 |
+|---|---|
+| Connect Google Drive by signing in to Google in the browser | Automatic security fixes by Claude |
+| Upload at any time, with a clear confirmation | |
+| Answer a question at start (refresh) and at exit (upload) | |
+| Set up a new Mac from the copy in Drive, without a new catalogue download | |
+| Be warned when MovieFinder is open on another Mac, and take over | |
+
+The data of 0.3.0 stays. Nothing is downloaded again.
+
+## What Bela has to do once
+
+About ten minutes, with a guide in `docs/google-drive.md`: create a Google project in **Personal** mode, switch on the Drive API, create an ID of the type "Desktop app", and paste its ID and secret into MovieFinder. Then sign in to Google. The builder asks for this only when Task 7 needs it.
+
+## Choices made in this plan
+
+Approving the plan accepts these additions to the design and the prototype.
+
+| Choice | Reason |
+|---|---|
+| **A Google project in Personal mode** | Only the account that created it can sign in. Google then needs no review, shows no warning, and does [not end the sign-in after 7 days](https://support.google.com/cloud/answer/15549945) as it does for a project in testing |
+| **Access only to files that MovieFinder made** (`drive.file`) | MovieFinder cannot see anything else in Bela's Drive. Google counts this access as [not sensitive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) |
+| **Google Drive can be skipped in setup.** The row stays in Preferences | The app also works without it. The question at exit then says that the data is only on this Mac |
+| **The country belongs to the preferences** when two copies are merged | Without its own time of change, an old copy could bring the old country back. A merge never starts a full download by itself: that costs about 600 of 1,000 requests, so MovieFinder asks first |
+| **No question while the Mac shuts down** | A question would stop the shutdown. The data is safe on the disk, and the next start offers the upload |
+| **The tests run once per merge instead of twice** | The release check already runs all tests on `main`. GitHub often has no free Mac |
+
+## Global Constraints
+
+- The constraints of [slice 1](2026-12-29-slice-1-foundation.md#global-constraints), [slice 2](2026-12-29-slice-2-movie-data.md#global-constraints) and [slice 3](2026-12-29-slice-3-browsing.md#global-constraints) stay valid.
+- `drive` and `backup` depend only on `domain`. `commands` may also use `backup`. The quality check and section 3 of the design get both modules.
+- The client ID, client secret and refresh token are one Keychain item, `MovieFinder-GoogleDrive`. The access token stays in memory. None of them, nor a sign-in code, ever appears in a log, an error message, an address shown to the user, or an answer to the window or the test server.
+- Scores, styles, keywords and Rotten Tomatoes links are never uploaded (STORE-3).
+- An upload happens only after Bela asks for it, or confirms it at exit. The marker is the only thing that is written without asking.
+- Nothing in Drive is deleted, except the marker's content at exit. An upload replaces the content of MovieFinder's own files, and Google keeps earlier versions of them for a time.
+- "Uploaded" is shown only after Google has confirmed every file.
+- No click waits for the network. All of Drive's work runs next to browsing.
+- Automated tests use an invented Google on the same machine. They never open a real browser page.
+
+## Review Focus
+
+1. **A change is made while an upload runs.** That change still counts as "not uploaded" afterwards. Test in Task 4.
+2. **An old Mac comes back after weeks.** Its old marks do not replace newer ones, a removed mark stays removed, and its own newer changes are kept. Tests in Tasks 1 and 4.
+3. **A new Mac with default preferences** is connected. The defaults never replace the preferences in Drive. Tests in Tasks 1 and 4.
+4. **The upload breaks between two files,** or Drive is full. Drive still holds a usable copy, and MovieFinder says that the upload is not complete. Test in Task 4.
+5. **The app cannot be left.** Whatever fails (Google, the network, the window), "Exit without uploading" always works, and a frozen window can still be closed. Tests in Task 6.
+6. **A file in Drive is damaged, or made by a newer version.** It is not overwritten without a question, and local data is unchanged. Tests in Tasks 1 and 4.
+
+## Files
+
+```
+src/domain/my-data.ts          reading a copy (moved from the second copy) and merging two copies
+src/domain/cloud.ts            interfaces of Drive, status of the copy, contents of the files
+src/drive/sign-in.ts           browser sign-in, tokens
+src/drive/files.ts             folder, reading and writing files
+src/drive/marker.ts            which computer uses the app
+src/backup/engine.ts           upload, merge at start, restore, what is not uploaded yet
+src/store/database.ts          export and import of the catalogue, merged entries, state of the copy
+src/secrets/keychain.ts        the item for Google Drive
+src/commands/cloud.ts          connect_drive, disconnect_drive, get_cloud_status, upload, restore, take_over
+src/main/leaving.ts            holds the exit until the user has answered
+src/ui/cloud/*                 UploadPanel, StartDialog, ExitDialog, InUse
+src/ui/ServiceRows.tsx, setup/ConnectStep.tsx   the Google Drive row becomes real
+tests/stand-in/google.ts       invented Google: sign-in, tokens and Drive files
+tests/acceptance/drive.spec.ts, start-exit.spec.ts, two-macs.spec.ts
+docs/google-drive.md           the guide for Bela
+```
+
+---
+
+### Task 1: Rules for merging, in `domain`
+
+**Files:** Modify `src/domain/my-data.ts`, `src/store/second-copy.ts`. Create `src/domain/cloud.ts`, with tests
+
+**Interfaces, produced:**
+
+```ts
+readMyData(text: string): { data: MyData; isDamaged: boolean }     // throws for another format or a newer version
+mergeMyData(mine: MyData, other: MyData): { merged: MyData; changesMine: boolean; changesOther: boolean }
+
+interface CatalogueCopy { version: 1; country: string; refreshed: string; incomplete: boolean; titles: Title[] }
+readCatalogueCopy(text: string): CatalogueCopy
+
+interface Marker { computer: string; name: string; renewed: string }
+isInUse(marker: Marker | null, me: string, now: Date): boolean      // renewed by another computer in the last 5 minutes
+
+interface CloudStatus {
+  connection: 'none' | 'connected' | 'expired' | 'offline';
+  account: string | null;
+  running: 'reading' | 'uploading' | 'restoring' | null;
+  lastUpload: string | null;
+  waiting: { myData: number; movieData: boolean };                  // not uploaded yet
+  usedBy: string | null;                                            // the other computer after a takeover
+  error: string | null;
+}
+```
+
+- [ ] **Step 1: Write the failing tests**
+
+| Test | Assertion |
+|---|---|
+| Newest change per title wins | In both directions, and the result is the same whichever copy comes first. With equal times and different marks, too |
+| A removed mark | An older copy cannot bring it back |
+| Preferences are one unit | The newest win completely. Never changed ones lose against changed ones |
+| The country goes with the preferences | An older copy does not change it |
+| A time in the future | From a Mac with a wrong clock: more than a day ahead counts as now, so that it does not win for ever |
+| Damaged copy | Sound entries are read, and `isDamaged` is true. A newer version is refused with "made by a newer version of MovieFinder" |
+| Catalogue copy | Contains no scores, styles or Rotten Tomatoes links. A title that cannot be read is skipped and counted, with the 5% limit of the design |
+| In use | Another computer 4 minutes ago: yes. 6 minutes ago, or this computer: no |
+
+- [ ] **Step 2:** Run `npm test`. Expected: FAIL.
+- [ ] **Step 3:** Implement. `second-copy.ts` uses `readMyData`, and `restore()` in the store uses `mergeMyData`, so that there is one rule for both copies.
+- [ ] **Step 4:** Run `npm test && npm run typecheck && npm run lint`. Expected: PASS.
+- [ ] **Step 5:** Commit "Add the rules for merging two copies of my data".
+
+### Task 2: Signing in to Google
+
+**Files:** Create `src/drive/sign-in.ts`, `tests/stand-in/google.ts`, with tests. Modify `src/secrets/keychain.ts`, `src/domain/request.ts`
+
+**Interfaces, produced:**
+
+```ts
+interface GoogleClient { id: string; secret: string }
+interface SignIn {
+  connect(client: GoogleClient): Promise<{ account: string }>       // opens the browser and waits for the answer
+  cancel(): void
+  accessToken(): Promise<string>                                    // renews it when it is about to end
+  disconnect(): Promise<void>                                       // also tells Google
+}
+```
+
+- `connect` listens on `127.0.0.1` with a port that the system chooses, only for this one sign-in and for at most 5 minutes. It uses PKCE with S256 and a random `state`, as [Google describes for desktop apps](https://developers.google.com/identity/protocols/oauth2/native-app).
+- The account name comes from Drive's own "about" answer. No access to the user's profile is requested.
+
+- [ ] **Step 1: Write the failing tests** against the stand-in
+
+| Test | Assertion |
+|---|---|
+| Sign-in | The page in the browser says "You can go back to MovieFinder". The Keychain holds one item. The listener is closed |
+| Wrong `state`, another path or a second answer | Refused, and the sign-in goes on waiting |
+| Google answers "access denied", or the user cancels, or 5 minutes pass | A clear text for each, and an earlier connection still works |
+| Drive access was not ticked on Google's page | "MovieFinder needs access to its own files in Drive" |
+| Wrong client ID or secret | Named as such, and nothing is saved |
+| Access token ends | Renewed once, even with several requests at the same time |
+| Google refuses the renewal | Status "expired". Nothing local is lost |
+| No secrets in texts | No log line, error or command answer contains an ID, secret, code or token |
+
+- [ ] **Step 2:** Run the tests. Expected: FAIL.
+- [ ] **Step 3:** Implement. Section 10 of the design allows the browser to open only certain pages: add Google's sign-in page.
+- [ ] **Step 4:** Run the tests. Expected: PASS.
+- [ ] **Step 5:** Commit "Add signing in to Google".
+
+### Task 3: Files and marker in Drive
+
+**Files:** Create `src/drive/files.ts`, `src/drive/marker.ts`, with tests against the stand-in
+
+**Interfaces, produced:**
+
+```ts
+type FileName = 'my-data.json' | 'catalogue.json.gz' | 'in-use.json'
+interface DriveFiles {
+  account(): Promise<string>
+  read(name: FileName): Promise<{ content: Buffer; changed: string } | null>
+  write(name: FileName, content: Buffer): Promise<void>             // resolves when Google has confirmed size and checksum
+}
+interface InUseMarker { claim(): Promise<Marker | null>; takeOver(): Promise<void>; release(): Promise<void>; onLost(listener: (by: string) => void): void }
+```
+
+- The folder and files are found by a hidden property that MovieFinder sets, not by name. Bela can rename or move the folder.
+- The marker's values are saved in the properties of `in-use.json`. Renewing them each minute then creates no file versions. Its age is measured with Google's clock, not with that of the two Macs.
+- Google documents no way to write "only if unchanged". So `my-data.json` is read again directly before it is written, and a remaining overlap is repaired by the next merge (P-12).
+
+- [ ] **Step 1: Write the failing tests**
+
+| Test | Assertion |
+|---|---|
+| First write | Creates the folder `MovieFinder` and the file. The second write replaces the content, without a second file |
+| Folder renamed or moved | Still used. In the bin: a new folder is made |
+| Two folders, made by two Macs at the same time | Both Macs choose the older one |
+| Large catalogue | 11,000 titles are packed and sent. A break in the middle leaves the old file |
+| Drive is full, too many requests, no network, server error | A clear reason for each. Retries only where they help, at most three |
+| Checksum differs | The write fails |
+| Marker | Renewed each minute, removed at exit, free again 5 minutes after a crash |
+| Taking over | The first computer notices at its next renewal |
+
+- [ ] **Step 2:** Run the tests. Expected: FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run the tests. Expected: PASS.
+- [ ] **Step 5:** Commit "Add files and the in-use marker in Google Drive".
+
+### Task 4: Upload, merge and restore
+
+**Files:** Create `src/backup/engine.ts`, `src/commands/cloud.ts`, with tests. Modify `src/store/database.ts`, `src/domain/services.ts`, `src/sync/engine.ts`, `src/main/connect.ts`, the quality settings
+
+**Interfaces, produced:**
+
+```ts
+interface Backup {
+  status(): CloudStatus
+  readNewer(): Promise<void>      // merges my-data.json from Drive into the local data
+  upload(): Promise<void>
+  restore(): Promise<{ found: boolean; country: string | null; titles: number }>
+  takeOver(): Promise<void>
+  stop(): Promise<void>
+}
+// Store, added:
+mergeMine(other: MyData): { changed: boolean }
+exportCatalogue(): CatalogueCopy | null
+importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only the scores are missing
+```
+
+- "Not uploaded yet" is kept as a counter of changes in the saved state. An upload clears only what it has sent. The tables do not change, so 0.3.0 can still open the database.
+- Upload order: read and merge `my-data.json`, then the catalogue when the local one is newer or for the merged country, and `my-data.json` last.
+
+- [ ] **Step 1: Write the failing tests**
+
+| Test | Assertion |
+|---|---|
+| Upload | Both files arrive. Nothing waits afterwards. A second upload does not send an unchanged catalogue |
+| Change during an upload | It still waits afterwards |
+| Upload breaks after the catalogue | `my-data.json` in Drive is unchanged, everything still waits, and the next upload succeeds |
+| Two Macs, each with changes to different titles | After both have uploaded and read, both have all changes |
+| Damaged or newer file in Drive | Upload stops with a clear text. Local data and the file are unchanged |
+| Restore on an empty Mac | Entries, preferences and titles are there. The Streaming Availability count stays at 0, and the scores are downloaded |
+| Restore with a catalogue older than 31 days | The titles are visible, and the next refresh says that it needs a full download |
+| Restore breaks, or the app ends in the middle | Setup starts again at the same step, without half a catalogue |
+| Merge brings another country | The local list stays until Bela confirms. A catalogue for that country in Drive is used instead of a download |
+| Offline | `readNewer` is tried again when the connection is back. Nothing waits for it |
+
+- [ ] **Step 2:** Run the tests. Expected: FAIL.
+- [ ] **Step 3:** Implement.
+- [ ] **Step 4:** Run `npm test && npm run quality`. Expected: PASS.
+- [ ] **Step 5:** Commit "Add upload, merge and restore".
+
+### Task 5: Connecting, uploading and restoring in the window
+
+**Files:** Create `src/ui/cloud/UploadPanel.tsx`, `tests/acceptance/drive.spec.ts`. Modify `ServiceRows.tsx`, `setup/*`, `Preferences.tsx`, `Sidebar.tsx`
+
+- [ ] **Step 1: Write the failing acceptance tests**
+
+| Test | Assertion |
+|---|---|
+| `STORE-6: connect Google Drive` | In setup and in Preferences: ID and secret, then "Sign in with Google", then "Connected as" with the account. "Cancel" works while the browser is open |
+| `STORE-5: upload at any time` | Progress, then "Uploaded" with the time. Browsing goes on meanwhile |
+| `STORE-3: scores and styles stay on the Mac` | The files at the stand-in contain neither |
+| `P-15: my data is part of every upload` | Marks, ratings, lists and preferences are in the file |
+| `P-17: a new Mac continues from Drive` | Setup goes from the first step to the download of scores. My lists, preferences and the catalogue are there |
+| `Setup without Google Drive` | "Later" goes on, and the row stays in Preferences |
+| `The sign-in has expired` | "Sign in again" leads back to a working upload, and nothing is lost |
+| `Disconnect` | The files stay in Drive, and the text says so |
+| `RUN-4: Google Drive works with the keyboard` | Including the return of the focus after the sign-in |
+
+- [ ] **Step 2:** Run the tests. Expected: FAIL.
+- [ ] **Step 3:** Implement. In test builds, the page for the browser is opened by the stand-in.
+- [ ] **Step 4:** Run the tests. Expected: PASS.
+- [ ] **Step 5:** Commit "Add Google Drive to setup and Preferences".
+
+### Task 6: Questions at start and exit, and a second Mac
+
+**Files:** Create `src/main/leaving.ts`, `src/ui/cloud/StartDialog.tsx`, `ExitDialog.tsx`, `InUse.tsx`, `tests/acceptance/start-exit.spec.ts`, `two-macs.spec.ts`. Modify `src/main/index.ts`, `src/bridge/*`
+
+- [ ] **Step 1: Write the failing acceptance tests**
+
+| Test | Assertion |
+|---|---|
+| `DATA-7: asks at start whether to refresh` | After the list is visible. It says how old the data is. Not asked when a download already runs or no list exists |
+| `P-16: offers a skipped upload at the next start` | In the same dialog, not in a second one |
+| `STORE-4: asks before exit` | The same for closing the window, Cmd+Q and the menu. It names what is not uploaded. "Cancel" returns to the same place |
+| `Everything is uploaded` | "Exit" and "Cancel" only |
+| `Without Google Drive` | The question says that the data is only on this Mac |
+| `The upload fails at exit` | "Try again", "Exit without uploading" and "Cancel" |
+| `The window does not answer` | The app still ends |
+| `RUN-1: MovieFinder is open on another Mac` | "MovieFinder is open on" with the name, "Use it here" and "Exit". Titles cannot be changed before the answer |
+| `After a takeover` | The first Mac stops editing within a minute and a bit, says why, and offers "Use it here". Its own changes are merged, not lost |
+| `P-13: offline` | The app opens at once and says that Drive could not be checked |
+| `Exit during an upload or a refresh` | The upload is finished or stopped as Bela chooses. The refresh continues at the next start |
+
+- [ ] **Step 2:** Run the tests. Expected: FAIL.
+- [ ] **Step 3:** Implement. The two Macs in the tests are two data folders with one invented Google. Existing tests end the app through a helper that answers the question.
+- [ ] **Step 4:** Run all acceptance tests and the speed tests. Expected: PASS, with the start within 3 s although Drive is slow.
+- [ ] **Step 5:** Commit "Ask at start and exit, and protect against two computers".
+
+### Task 7: Documentation, trial and version 0.4.0
+
+**Files:** Create `docs/google-drive.md`. Modify `docs/architecture/*` with its diagrams, `README.md`, `docs/first-start.md`, `package.json`, `.github/workflows/ci.yml`, sections 3, 4, 7, 8 and 12 of the design
+
+- [ ] **Step 1:** Write the guide with the exact names on Google's pages. Update every architecture page, and redraw the context, component and runtime diagrams with Diagram Design.
+- [ ] **Step 2:** Tests run on pull requests and in the release check, no longer a second time on `main`.
+- [ ] **Step 3:** All acceptance tests on Bela's Mac, in a temporary clone.
+- [ ] **Step 4: Trial on Bela's Mac with the real Google Drive.** Copy the data folder to a safe place first. Bela creates the Google project with the guide and signs in. Upload, and check the files in Drive.
+- [ ] **Step 5: Trial of a "new Mac".** A second, empty data folder on the same Mac restores from Drive. Expected: 11,075 titles or the number after the latest refresh, the same lists, no catalogue request, and about 62 MDBList requests. Then both run at once, to see the takeover. Record sizes and times in section 12 of the design.
+- [ ] **Step 6:** Fresh review of the whole branch, one pass of fixes, and all checks on GitHub.
+- [ ] **Step 7:** Set version 0.4.0. Ask Bela about merging. The merge publishes the release when all checks are green.
+
+## Done when
+
+- All acceptance tests pass on Linux, on Bela's Mac and on a GitHub Mac, and the speed limits are met on the Macs.
+- Bela sees the three files in Drive, and a second data folder continues from them with the same lists.
+- No failure of Google or the network can lose a change, or keep Bela from browsing or leaving the app.
