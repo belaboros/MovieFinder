@@ -514,3 +514,24 @@ test('stop() ends a job after the current request', async () => {
   expect(service.requests).toHaveLength(1);
   expect(store.state()).toMatchObject({ job: 'download', cursor: '20:1' });
 });
+
+test('a list from Google Drive gets only its scores, also after a stop', async () => {
+  await downloaded();
+  const copy = store.exportCatalogue()!;
+  store.close();
+  file = join(temporaryFolder(), 'moviefinder.db');
+  const sync = open();
+  service.requests.length = 0;
+  const release = service.hold('/tmdb');
+  expect(sync.adopt(copy)).toBe(true);
+  expect(sync.adopt(copy)).toBe(false);
+  expect(sync.status()).toMatchObject({ state: 'running', job: 'scores', country: 'nl' });
+  void sync.stop();
+  release();
+  await sync.idle();
+  sync.resume();
+  await sync.idle();
+  expect(service.requests.filter((r) => r.path.startsWith('/shows'))).toEqual([]);
+  expect(sync.status()).toMatchObject({ state: 'ready', scoresExpired: false, lastRefresh: copy.refreshed });
+  expect(store.list()).toHaveLength(68);
+});

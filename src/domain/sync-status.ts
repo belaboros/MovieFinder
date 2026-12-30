@@ -1,6 +1,7 @@
 import type { Reason, ServiceId } from './request.ts';
 
-export type Job = 'download' | 'refresh';
+/** "scores": the list came from Google Drive, and only the scores are missing. */
+export type Job = 'download' | 'refresh' | 'scores';
 export type Step = 'included' | 'store' | 'changes' | 'scores';
 
 /** What the window shows about the movie data. */

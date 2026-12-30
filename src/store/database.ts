@@ -1,6 +1,7 @@
-import { existsSync, renameSync } from 'node:fs';
+import { existsSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { NO_CLOUD, toCopiedTitle } from '../domain/cloud.ts';
 import { later, mergeMyData, type MyData } from '../domain/my-data.ts';
 import type { Store, SyncState, TitleDetails } from '../domain/services.ts';
 import type { ListedTitle } from '../domain/title-list.ts';
@@ -15,6 +16,8 @@ const COLUMNS = 'id, kind, imdb_id, tmdb_id, name, year, overview, genres, poste
 const NOTHING_YET: SyncState = {
   country: null,
   countryChanged: null,
+  countryElsewhere: null,
+  cloud: NO_CLOUD,
   job: null,
   step: null,
   phase: 0,
@@ -124,7 +127,7 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
   const db = openOrStartAgain(file, now);
   const mine = myTables(db);
   const secondCopy = createSecondCopy(join(dirname(file), 'my-data.json'), now);
-  const copy = copyLater(secondCopy, () => mine.everything(state()), log);
+  const copy = copyLater(secondCopy, myData, log);
   const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
   function inOneStep<T>(work: () => T): T {
@@ -146,8 +149,8 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
   function saveState(change: Partial<SyncState>): void {
     const before = state();
     const isMoved = change.country !== undefined && change.country !== before.country;
-    const countryChanged = isMoved ? later(before.countryChanged, now()) : before.countryChanged;
-    db.prepare('INSERT OR REPLACE INTO state VALUES (1, ?)').run(JSON.stringify({ ...before, countryChanged, ...change }));
+    const moved = { countryChanged: later(before.countryElsewhere?.changed ?? before.countryChanged, now()), countryElsewhere: null };
+    db.prepare('INSERT OR REPLACE INTO state VALUES (1, ?)').run(JSON.stringify({ ...before, ...(isMoved ? moved : {}), ...change }));
   }
 
   const insert = db.prepare(`INSERT OR REPLACE INTO staging (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -156,12 +159,25 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
 
   const IS_ADDED = `s.offer <> 'gone' AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.id = s.id AND t.offer <> 'gone')`;
 
+  /** With the country that counts, also when another Mac has chosen it. */
+  function myData(): MyData {
+    const { country, countryChanged, countryElsewhere: other } = state();
+    return mine.everything(other ? { country: other.country, countryChanged: other.changed } : { country, countryChanged });
+  }
+
+  /** The list on the screen belongs to a country, so another one is only noted. */
+  function takeOverCountry({ country, countryChanged: changed }: MyData): void {
+    if (country === state().country) saveState({ countryChanged: changed, countryElsewhere: null });
+    else if (country) saveState({ countryElsewhere: { country, changed } });
+  }
+
   /** Saves only what differs. */
   function takeOver(data: MyData, known: MyData): void {
     const before = new Map(known.entries.map((entry) => [entry.id, JSON.stringify(entry)]));
     inOneStep(() => {
       data.entries.filter((entry) => before.get(entry.id) !== JSON.stringify(entry)).forEach(mine.saveEntry);
       if (data.preferencesChanged !== known.preferencesChanged) mine.savePreferences(data.preferences, data.preferencesChanged);
+      takeOverCountry(data);
     });
   }
 
@@ -172,7 +188,7 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
   function restore(): void {
     const saved = secondCopy.read();
     if (!saved) return copy.soon();
-    const known = mine.everything(state());
+    const known = myData();
     // The country of the copy comes without its list of titles, so it is left out.
     const other = { ...saved, country: known.country, countryChanged: known.countryChanged };
     const { data, changesMine, changesOther } = mergeMyData(known, other, now());
@@ -184,6 +200,28 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
   }
   restore();
 
+  const publish: Store['publish'] = (mode, { markNew, state: change = {} }) =>
+    inOneStep(() => {
+      const added = db.prepare(`SELECT id FROM staging s WHERE ${IS_ADDED}`).all();
+      db.exec('UPDATE titles SET is_new = 0 WHERE is_new = 1');
+      if (mode === 'replace') {
+        db.exec(`UPDATE titles SET offer = 'gone'
+          WHERE id NOT IN (SELECT id FROM staging) AND id NOT IN (SELECT id FROM unreadable)`);
+      }
+      db.prepare(
+        `INSERT INTO titles (${COLUMNS}, first_seen)
+         SELECT ${COLUMNS}, ? FROM staging WHERE offer <> 'gone' OR id IN (SELECT id FROM titles) OR id IN (SELECT title_id FROM entries)
+         ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, imdb_id = excluded.imdb_id, tmdb_id = excluded.tmdb_id,
+           name = excluded.name, year = excluded.year, overview = excluded.overview, genres = excluded.genres,
+           poster = excluded.poster, offer = excluded.offer`,
+      ).run(now().toISOString());
+      const mark = db.prepare('UPDATE titles SET is_new = 1 WHERE id = ?');
+      if (markNew) for (const row of added) mark.run(String(row.id));
+      db.exec('DELETE FROM staging; DELETE FROM unreadable');
+      saveState(change);
+      return { added: added.length };
+    });
+
   return {
     state,
     saveState,
@@ -194,27 +232,7 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
         for (const id of unreadable) note.run(id);
         saveState(change);
       }),
-    publish: (mode, { markNew, state: change = {} }) =>
-      inOneStep(() => {
-        const added = db.prepare(`SELECT id FROM staging s WHERE ${IS_ADDED}`).all();
-        db.exec('UPDATE titles SET is_new = 0 WHERE is_new = 1');
-        if (mode === 'replace') {
-          db.exec(`UPDATE titles SET offer = 'gone'
-            WHERE id NOT IN (SELECT id FROM staging) AND id NOT IN (SELECT id FROM unreadable)`);
-        }
-        db.prepare(
-          `INSERT INTO titles (${COLUMNS}, first_seen)
-           SELECT ${COLUMNS}, ? FROM staging WHERE offer <> 'gone' OR id IN (SELECT id FROM titles)
-           ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, imdb_id = excluded.imdb_id, tmdb_id = excluded.tmdb_id,
-             name = excluded.name, year = excluded.year, overview = excluded.overview, genres = excluded.genres,
-             poster = excluded.poster, offer = excluded.offer`,
-        ).run(now().toISOString());
-        const mark = db.prepare('UPDATE titles SET is_new = 1 WHERE id = ?');
-        if (markNew) for (const row of added) mark.run(String(row.id));
-        db.exec('DELETE FROM staging; DELETE FROM unreadable');
-        saveState(change);
-        return { added: added.length };
-      }),
+    publish,
     startJob: (change) =>
       inOneStep(() => {
         db.exec('DELETE FROM staging; DELETE FROM unreadable; DELETE FROM keywords');
@@ -264,6 +282,49 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
       if (!db.prepare('SELECT 1 FROM titles WHERE id = ?').get(id)) throw new Error('This title is unknown');
       mine.saveEntry({ id, ...entry, changed: later(mine.lastChange(id), now()) });
       copy.soon();
+    },
+    myData,
+    setMyData(data, { keepOld } = { keepOld: false }) {
+      const known = myData();
+      if (keepOld) {
+        const time = now().toISOString().replaceAll(':', '-');
+        writeFileSync(join(dirname(file), `my-data-before-${time}.json`), JSON.stringify(known, null, 1), { mode: 0o600 });
+      }
+      takeOver(data, known);
+      copy.soon();
+    },
+    exportCatalogue() {
+      const { listCountry, lastRefresh, incomplete } = state();
+      if (!listCountry || !lastRefresh || incomplete) return null;
+      // A title that is gone still has a name on the user's lists.
+      const rows = db.prepare("SELECT * FROM titles WHERE offer <> 'gone' OR id IN (SELECT title_id FROM entries) ORDER BY id").all();
+      const read = (row: object) => {
+        const { imdb_id: imdbId, tmdb_id: tmdbId, genres, ...rest } = row as Row;
+        return toCopiedTitle({ ...rest, imdbId, tmdbId, genres: JSON.parse(String(genres)) });
+      };
+      const titles = rows.map(read).filter((title) => title !== null);
+      return { version: 1, country: listCountry, refreshed: lastRefresh, incomplete, titles };
+    },
+    importCatalogue({ country, refreshed, titles }) {
+      const { listCountry, countryChanged, countryElsewhere } = state();
+      const isKnown = listCountry === country;
+      inOneStep(() => {
+        db.exec('DELETE FROM staging; DELETE FROM unreadable');
+        titles.forEach(stage);
+      });
+      const { added } = publish('replace', {
+        markNew: isKnown,
+        state: {
+          country,
+          countryChanged: countryElsewhere?.country === country ? countryElsewhere.changed : countryChanged,
+          countryElsewhere: null,
+          listCountry: country,
+          lastRefresh: refreshed,
+          incomplete: false,
+          stopped: null,
+        },
+      });
+      saveState({ newTitles: isKnown ? added : 0 });
     },
     preferences: () => mine.preferences().value,
     savePreferences(preferences) {

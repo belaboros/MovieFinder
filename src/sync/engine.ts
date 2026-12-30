@@ -156,8 +156,15 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     return true;
   }
 
+  function end(): boolean {
+    store.saveState(NO_JOB);
+    listVersion++;
+    return true;
+  }
+
   function runPart(phase: Phase): Promise<boolean> | boolean {
     if (phase.do === 'publish') return publish(phase);
+    if (phase.do === 'end') return end();
     return phase.do === 'scores' ? readScores(phase) : readTitles(phase);
   }
 
@@ -241,8 +248,8 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
   }
 
   function goOn(change: Partial<SyncState> = {}): void {
-    const { country, phase, pages } = store.state();
-    log(`Continuing the download for ${country} at phase ${phase}, after ${pages} pages`);
+    const { country, job, phase, pages } = store.state();
+    log(`Continuing the ${job} for ${country} at phase ${phase}, after ${pages} pages`);
     store.saveState({ stopped: null, ...change });
     run();
   }
@@ -287,9 +294,18 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     },
     resume() {
       const state = store.state();
+      if (!running && state.job === 'scores') return goOn();
       if (running || state.job !== 'download' || !state.country || !mayGoOn(state)) return;
       if (canContinue(state)) goOn();
       else start(state.country);
+    },
+    adopt(copy) {
+      if (running) return false;
+      store.importCatalogue(copy);
+      listVersion++;
+      const { lastRefresh, newTitles } = store.state();
+      begin({ country: copy.country, job: 'scores', lastRefresh, newTitles });
+      return true;
     },
     tidyUp() {
       if (store.removeExpiredScores() === 0) return;

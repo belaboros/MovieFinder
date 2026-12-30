@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import type { ServiceError } from '../domain/request.ts';
 import { CLIENT, startGoogle, type Google } from '../../tests/stand-in/google.ts';
-import { createDriveFiles, type DriveFiles } from './files.ts';
+import type { DriveFiles } from '../domain/cloud.ts';
+import { createDriveFiles } from './files.ts';
 import { createMarker } from './marker.ts';
 import { createSignIn } from './sign-in.ts';
 

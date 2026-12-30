@@ -367,3 +367,49 @@ test('drops what it does not know in saved preferences', () => {
     scores: { ...FIRST_PREFERENCES.scores, imdb: { on: false, min: 70 } },
   });
 });
+
+describe('data from elsewhere', () => {
+  const copy = (titles: Title[]) => ({ version: 1 as const, country: 'nl', refreshed: '2026-12-28T00:00:00.000Z', incomplete: false, titles });
+
+  test('STORE-3: an exported list has no scores, and comes back complete', () => {
+    const store = open();
+    store.savePage([title('1'), title('2', { offer: 'store' })], { country: 'nl' });
+    store.saveScores([scores(1)]);
+    expect(store.exportCatalogue()).toBeNull();
+    store.publish('replace', { markNew: false, state: { listCountry: 'nl', lastRefresh: '2026-12-28T00:00:00.000Z' } });
+    const exported = store.exportCatalogue();
+    expect(exported).toEqual(copy([title('1'), title('2', { offer: 'store' })]));
+    file = join(temporaryFolder(), 'moviefinder.db');
+    const other = open();
+    other.importCatalogue(exported!);
+    expect(other.exportCatalogue()).toEqual(exported);
+    expect(other.state()).toMatchObject({ country: 'nl', listCountry: 'nl', lastRefresh: '2026-12-28T00:00:00.000Z', newTitles: 0 });
+  });
+
+  test('a newer list for the same country says what is new', () => {
+    const store = open();
+    store.importCatalogue(copy([title('1'), title('2')]));
+    store.importCatalogue(copy([title('2'), title('3')]));
+    expect(store.list().map(({ id, isNew }) => [id, isNew])).toEqual([['2', false], ['3', true]]);
+    expect(store.state().newTitles).toBe(1);
+  });
+
+  test('a change is newer than the one before, also when the other Mac has a fast clock', () => {
+    const store = open();
+    store.importCatalogue(copy([title('1')]));
+    const changed = '2026-12-29T18:00:00.000Z';
+    store.setMyData({ ...store.myData(), entries: [{ id: '1', ...NO_ENTRY, watched: true, changed }] });
+    store.saveEntry('1', NO_ENTRY);
+    expect(store.myData().entries[0]!.changed > changed).toBe(true);
+  });
+
+  test('the country gets a time when it changes, and only then', () => {
+    const store = open();
+    store.saveState({ country: 'nl' });
+    const { countryChanged } = store.state();
+    expect(countryChanged).toBe(clock.toISOString());
+    clock = new Date(clock.getTime() + 60_000);
+    store.saveState({ country: 'nl', cursor: 'x' });
+    expect(store.state().countryChanged).toBe(countryChanged);
+  });
+});

@@ -1,26 +1,9 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { request, ServiceError, type Failure } from '../domain/request.ts';
+import type { GoogleClient, SignIn } from '../domain/cloud.ts';
 import type { Secrets } from '../domain/services.ts';
 import { waitForBrowser, type Callback } from './callback.ts';
 import { GOOGLE, judgeAccess, type GoogleAddresses, type Network } from './client.ts';
-
-/** The part of Google Drive that the user's own Google project gives access to. */
-export interface GoogleClient {
-  id: string;
-  secret: string;
-}
-
-export interface SignIn {
-  /** Opens the browser and waits until the user has signed in. */
-  connect(client: GoogleClient): Promise<{ account: string }>;
-  /** Signs in again with the client that is already known. */
-  reconnect(): Promise<{ account: string }>;
-  cancel(): void;
-  account(): Promise<string | null>;
-  accessToken(options?: { renew: boolean }): Promise<string>;
-  /** Also tells Google. The files stay in Drive. */
-  disconnect(): Promise<void>;
-}
 
 /** Only the files that MovieFinder made itself. */
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';

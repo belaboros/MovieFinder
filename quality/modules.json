@@ -31,6 +31,10 @@
     "mayUse": ["domain"],
     "purpose": "Runs the first download and the refreshes, and continues them after a stop"
   },
+  "backup": {
+    "mayUse": ["domain"],
+    "purpose": "Keeps my data and the movie data on this Mac and in Google Drive the same, without losing a change"
+  },
   "commands": {
     "mayUse": ["domain", "sync"],
     "purpose": "One function per action on data, with a check of every input"
@@ -48,7 +52,7 @@
     "purpose": "MCP server that lets Claude call the app directly, in test builds only"
   },
   "main": {
-    "mayUse": ["domain", "catalogue", "scores", "store", "posters", "secrets", "drive", "sync", "commands", "bridge", "test-server"],
+    "mayUse": ["domain", "catalogue", "scores", "store", "posters", "secrets", "drive", "sync", "backup", "commands", "bridge", "test-server"],
     "purpose": "Creates the modules and connects them. Also the window, single instance, start and exit"
   }
 }

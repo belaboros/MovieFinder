@@ -1,4 +1,6 @@
+import type { CatalogueCopy, CloudState } from './cloud.ts';
 import type { Entry } from './entry.ts';
+import type { MyData } from './my-data.ts';
 import type { Preferences } from './preferences.ts';
 import type { Reason, ServiceId, ServiceName } from './request.ts';
 import type { Job, Step, SyncStatus } from './sync-status.ts';
@@ -50,6 +52,9 @@ export interface SyncState {
   country: string | null;
   /** When the country was chosen. The store keeps it. */
   countryChanged: string | null;
+  /** The country that another Mac has chosen later. */
+  countryElsewhere: { country: string; changed: string | null } | null;
+  cloud: CloudState;
   job: Job | null;
   step: Step | null;
   /** Which part of the job is running, and the saved position in it. */
@@ -105,6 +110,13 @@ export interface Store {
   saveEntry(id: string, entry: Entry): void;
   preferences(): Preferences;
   savePreferences(preferences: Preferences): void;
+  myData(): MyData;
+  /** Takes over my data from elsewhere, with its times. "keepOld" first writes the old data to a file of its own. */
+  setMyData(data: MyData, options?: { keepOld: boolean }): void;
+  /** Nothing while there is no complete list. */
+  exportCatalogue(): CatalogueCopy | null;
+  /** Replaces the list, all at once. The scores are missing afterwards. */
+  importCatalogue(copy: CatalogueCopy): void;
   countRequest(service: ServiceId): void;
   requestsThisMonth(service: ServiceId): number;
   saveKeywordCounts(counts: Record<string, number>): void;
@@ -120,6 +132,8 @@ export interface Sync {
   refresh(): void;
   /** Continues an interrupted download. Does nothing when there is none, or when no requests are left. */
   resume(): void;
+  /** Shows a list that was downloaded elsewhere, and gets only the scores. Refuses while something runs. */
+  adopt(copy: CatalogueCopy): boolean;
   /** Removes scores that are too old to keep. */
   tidyUp(): void;
   /** Resolves when nothing is running. */

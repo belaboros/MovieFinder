@@ -1,15 +1,4 @@
-import { isInUse, type Marker } from '../domain/cloud.ts';
-import type { DriveFiles, Notes } from './files.ts';
-
-export interface InUseMarker {
-  /** Marks this computer as the one that uses MovieFinder, or tells which other one does. */
-  claim(): Promise<Marker | null>;
-  takeOver(): Promise<void>;
-  /** This computer no longer uses MovieFinder. */
-  release(): Promise<void>;
-  /** Stops renewing, without telling Google. */
-  stop(): void;
-}
+import { isInUse, type DriveFiles, type InUseMarker, type Marker, type Notes } from '../domain/cloud.ts';
 
 interface Options {
   files: Pick<DriveFiles, 'notes' | 'note'>;

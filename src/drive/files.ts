@@ -1,27 +1,7 @@
 import { createHash } from 'node:crypto';
+import type { DriveFiles, FileName, Notes, SignIn } from '../domain/cloud.ts';
 import { request, ServiceError } from '../domain/request.ts';
 import { GOOGLE, judgeAccess, type GoogleAddresses, type Network } from './client.ts';
-import type { SignIn } from './sign-in.ts';
-
-export type FileName = 'my-data.json' | 'catalogue.json.gz' | 'in-use.json';
-/** Changes with the content of a file, and is given by Google. */
-export type Versions = Partial<Record<FileName, string>>;
-
-export interface DriveFiles {
-  /** One request for all files. Empty files do not count. */
-  versions(): Promise<Versions>;
-  read(name: FileName): Promise<{ content: Buffer; version: string } | null>;
-  /** Resolves when Google has confirmed the content. */
-  write(name: FileName, content: Buffer): Promise<{ version: string }>;
-  notes(name: FileName): Promise<Notes>;
-  /** Changes notes on a file. That creates no version of its content. */
-  note(name: FileName, notes: Record<string, string | null>): Promise<Notes>;
-}
-export interface Notes {
-  notes: Record<string, string>;
-  /** What Google's clock says. */
-  time: Date;
-}
 
 interface DriveFile {
   id: string;
@@ -48,18 +28,18 @@ const TYPES: Record<FileName, string> = {
   'in-use.json': 'application/json',
 };
 
-type Call = { method?: string; path: string; query?: Record<string, string>; body?: Buffer | string; type?: string };
+type Call = { method?: string; path: string; query?: Record<string, string>; body?: Buffer | string; type?: string; timeout?: number };
 
 const hasEnded = (error: unknown) => error instanceof ServiceError && error.reason === 'key' && error.detail.endsWith('401');
 
 export function createDriveFiles({ signIn, now, fetch, wait, addresses = GOOGLE }: Options): DriveFiles {
   async function send<T>(call: Call, read: (response: Response) => Promise<T>, renew = false): Promise<T> {
-    const { method = 'GET', path, query = {}, body = null, type = 'application/json' } = call;
+    const { method = 'GET', path, query = {}, body = null, type = 'application/json', timeout } = call;
     const url = new URL(`${addresses.api}${path}?${new URLSearchParams(query)}`);
     const headers = { authorization: `Bearer ${await signIn.accessToken({ renew })}`, 'content-type': type };
     const init = { method, headers, body: body as BodyInit | null };
     try {
-      return await request({ service: 'drive', url, init, fetch, wait, read, judge: judgeAccess, timeout: LONG });
+      return await request({ service: 'drive', url, init, fetch, wait, read, judge: judgeAccess, ...(timeout ? { timeout } : {}) });
     } catch (error) {
       // Google can end the access earlier than it said. A new one shows whether the sign-in itself still counts.
       if (renew || !hasEnded(error)) throw error;
@@ -92,7 +72,7 @@ export function createDriveFiles({ signIn, now, fetch, wait, addresses = GOOGLE 
   async function upload(id: string, content: Buffer, type: string): Promise<DriveFile> {
     const path = `/upload/drive/v3/files/${id}`;
     if (content.length <= ONE_STEP) {
-      return send({ method: 'PATCH', path, query: { uploadType: 'media', fields: FIELDS }, body: content, type }, asFile);
+      return send({ method: 'PATCH', path, query: { uploadType: 'media', fields: FIELDS }, body: content, type, timeout: LONG }, asFile);
     }
     const start = { method: 'PATCH', path, query: { uploadType: 'resumable', fields: FIELDS }, body: '{}' };
     const place = await send(start, async (response) => response.headers.get('location') ?? '');
@@ -120,7 +100,7 @@ export function createDriveFiles({ signIn, now, fetch, wait, addresses = GOOGLE 
       const version = versionOf(file);
       if (!file || version === undefined) return null;
       const read = async (response: Response) => Buffer.from(await response.arrayBuffer());
-      return { content: await send({ path: `/drive/v3/files/${file.id}`, query: { alt: 'media' } }, read), version };
+      return { content: await send({ path: `/drive/v3/files/${file.id}`, query: { alt: 'media' }, timeout: LONG }, read), version };
     },
     async write(name, content) {
       const { id } = await findOrCreate(name);
