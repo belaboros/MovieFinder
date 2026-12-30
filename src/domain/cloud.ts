@@ -1,4 +1,4 @@
-import { checkVersion, type NewerParts } from './my-data.ts';
+import { checkVersion, isAhead, type NewerParts } from './my-data.ts';
 import type { Kind, Offer, Title } from './title.ts';
 
 /** The titles of one country, as they are kept in Google Drive. Without scores and styles (STORE-3). */
@@ -38,14 +38,18 @@ export function toCopiedTitle(given: unknown): Title | null {
 
 const LOST_AT_MOST = 0.05;
 
-export function readCatalogueCopy(text: string): CatalogueCopy {
+/** Nobody knows how old a list from a Mac with a wrong clock is. So it counts as old, and the next refresh looks back far. */
+const UNKNOWN_AGE = 30 * 24 * 60 * 60 * 1000;
+
+export function readCatalogueCopy(text: string, now: Date): CatalogueCopy {
   const { version, country, refreshed, incomplete, titles } = JSON.parse(text) ?? {};
   checkVersion(version);
   const isSound = isText(country) && /^[a-z]{2}$/.test(country) && isText(refreshed) && !Number.isNaN(Date.parse(refreshed));
   if (!isSound || !Array.isArray(titles)) throw new Error('This is not a copy of the movie data');
   const sound = titles.map(toCopiedTitle).filter((title) => title !== null);
   if (titles.length - sound.length > titles.length * LOST_AT_MOST) throw new Error('Too many titles in the copy are damaged');
-  return { version: 1, country, refreshed, incomplete: incomplete === true, titles: sound };
+  const time = isAhead(refreshed, now) ? new Date(now.getTime() - UNKNOWN_AGE).toISOString() : refreshed;
+  return { version: 1, country, refreshed: time, incomplete: incomplete === true, titles: sound };
 }
 
 /** Says which computer uses MovieFinder. */
@@ -113,6 +117,7 @@ export interface InUseMarker {
 export interface CloudState {
   /** Invented once, to tell this computer from others. */
   computer: string | null;
+  computerName: string | null;
   /** The versions of the files in Drive that this Mac has read or written. */
   seen: Versions;
   /** Identifies my data and the movie data as they are in Drive. Anything else is not uploaded yet. */
@@ -120,7 +125,7 @@ export interface CloudState {
   sentMovieData: string | null;
   lastSynchronized: string | null;
 }
-export const NO_CLOUD: CloudState = { computer: null, seen: {}, sentMyData: null, sentMovieData: null, lastSynchronized: null };
+export const NO_CLOUD: CloudState = { computer: null, computerName: null, seen: {}, sentMyData: null, sentMovieData: null, lastSynchronized: null };
 
 /** What the window shows about the copy in Google Drive. */
 export interface CloudStatus {
@@ -155,6 +160,8 @@ export interface Backup {
   start(): Promise<void>;
   /** Reads and merges what is newer in Drive, then uploads what is newer here. Never fails: see `error`. */
   synchronize(): Promise<void>;
+  /** At the exit: also saves my data in Drive when another computer has taken over. */
+  finish(): Promise<void>;
   /** What each side has that the other would lose. */
   compare(): Promise<Record<Side, Loss>>;
   /** Makes one side equal to the other. Returns what is lost, and does nothing, when that is more than was approved. */

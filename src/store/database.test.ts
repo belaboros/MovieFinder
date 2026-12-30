@@ -386,6 +386,14 @@ describe('data from elsewhere', () => {
     expect(other.state()).toMatchObject({ country: 'nl', listCountry: 'nl', lastRefresh: '2026-12-28T00:00:00.000Z', newTitles: 0 });
   });
 
+  test('an interrupted download does not go on after a list was taken over', () => {
+    const store = open();
+    store.savePage([title('1')], { job: 'download', phase: 3, cursor: '20:1', replace: true });
+    store.importCatalogue(copy([title('1'), title('2')]));
+    expect(store.state()).toMatchObject({ job: null, step: null, phase: 0, cursor: null });
+    expect(store.counts()).toEqual({ staging: 0, titles: 2 });
+  });
+
   test('a newer list for the same country says what is new', () => {
     const store = open();
     store.importCatalogue(copy([title('1'), title('2')]));

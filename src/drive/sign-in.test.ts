@@ -1,3 +1,4 @@
+import { get } from 'node:http';
 import type { ServiceError, ServiceName } from '../domain/request.ts';
 import { ACCOUNT, CLIENT, startGoogle, type Google } from '../../tests/stand-in/google.ts';
 import { createSignIn } from './sign-in.ts';
@@ -48,10 +49,11 @@ test('ignores a page that does not belong to this sign-in', async () => {
   const signIn = setUp({ openInBrowser: async (page) => {
     const own = new URL(page).searchParams.get('redirect_uri')!;
     for (const end of ['/?code=x&state=wrong', '/other?code=x', '/']) answers.push((await fetch(own + end)).status);
+    answers.push(await new Promise((done) => get({ port: new URL(own).port, host: '127.0.0.1', path: '//' }, (r) => done(r.resume().statusCode ?? 0))));
     await google.browse(page);
   } });
   expect(await signIn.connect(CLIENT)).toEqual({ account: ACCOUNT });
-  expect(answers).toEqual([400, 400, 400]);
+  expect(answers).toEqual([400, 400, 400, 400]);
 });
 
 test.each([

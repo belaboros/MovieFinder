@@ -11,7 +11,7 @@ interface Options {
   sayGoodbye(): Promise<void>;
   quit(): void;
   /** In milliseconds. */
-  times?: { slow: number; noWindow: number; goodbye: number };
+  times?: { slow: number; noWindow: number; goodbye: number; shutdown: number };
 }
 
 export interface Leaving {
@@ -22,7 +22,7 @@ export interface Leaving {
   force(): void;
 }
 
-const TIMES = { slow: 5000, noWindow: 10_000, goodbye: 3000 };
+const TIMES = { slow: 5000, noWindow: 10_000, goodbye: 3000, shutdown: 60_000 };
 
 /** Uploads before the app ends (UJ-2). Whatever fails, the user can always leave. */
 export function createLeaving({ needsUpload, upload, error, tell, sayGoodbye, quit, times = TIMES }: Options): Leaving {
@@ -31,7 +31,13 @@ export function createLeaving({ needsUpload, upload, error, tell, sayGoodbye, qu
   let state: 'staying' | 'uploading' | 'ending' | 'free' = 'staying';
   let hasWindow = false;
   const timers = new Set<NodeJS.Timeout>();
-  const later = (ms: number, work: () => void) => void timers.add(setTimeout(work, ms));
+  let shown: LeavingState = { step: 'uploading', error: null };
+  let patience: NodeJS.Timeout | undefined;
+  function later(ms: number, work: () => void): NodeJS.Timeout {
+    const timer = setTimeout(work, ms);
+    timers.add(timer);
+    return timer;
+  }
   function clear(): void {
     timers.forEach(clearTimeout);
     timers.clear();
@@ -52,24 +58,26 @@ export function createLeaving({ needsUpload, upload, error, tell, sayGoodbye, qu
     sayGoodbye().then(free, free);
   }
 
-  /** A window that shows nothing cannot ask the user either. */
-  function waitForWindow(): void {
-    if (!hasWindow) later(times.noWindow, () => !hasWindow && end());
+  /** A window that does not answer cannot ask the user either, so the app then ends without it. */
+  function show(state: LeavingState): void {
+    shown = state;
+    hasWindow = false;
+    clearTimeout(patience);
+    patience = later(times.noWindow, () => !hasWindow && end());
+    tell(state);
   }
 
   function tryUpload(): void {
     clear();
     state = 'uploading';
     const mine = ++attempt;
-    tell({ step: 'uploading', error: null });
-    later(times.slow, () => tell({ step: 'slow', error: null }));
-    waitForWindow();
+    later(times.slow, () => show({ step: 'slow', error: null }));
+    show({ step: 'uploading', error: null });
     const finished = () => {
       if (mine !== attempt || state !== 'uploading') return;
       if (!needsUpload()) return end();
       clear();
-      waitForWindow();
-      tell({ step: 'failed', error: error() });
+      show({ step: 'failed', error: error() });
     };
     upload().then(finished, finished);
   }
@@ -80,7 +88,7 @@ export function createLeaving({ needsUpload, upload, error, tell, sayGoodbye, qu
       if (state === 'staying') {
         if (needsUpload()) tryUpload();
         else end();
-      }
+      } else if (state === 'uploading') show(shown); // Asked again: the window may have stopped working.
       return false;
     },
     answer(answer) {
@@ -97,6 +105,8 @@ export function createLeaving({ needsUpload, upload, error, tell, sayGoodbye, qu
     force() {
       clear();
       state = 'free';
+      // Another app can stop the shutdown.
+      later(times.shutdown, () => (state = 'staying'));
     },
   };
 }

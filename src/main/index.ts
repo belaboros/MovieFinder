@@ -51,9 +51,9 @@ function guardExit(backup: Backup): void {
   const leaving: Leaving = createLeaving({
     needsUpload() {
       const { connection, usedBy, waiting } = backup.status();
-      return connection !== 'none' && usedBy === null && (waiting.myData || waiting.movieData);
+      return connection !== 'none' && (waiting.myData || (waiting.movieData && usedBy === null));
     },
-    upload: () => backup.synchronize(),
+    upload: () => backup.finish(),
     error: () => backup.status().error,
     tell: (state) => send(CHANNEL.leaving, state),
     async sayGoodbye() {

@@ -24,7 +24,8 @@ export const keyOf = (data: MyData) => createHash('sha256').update(JSON.stringif
 export const isEmpty = ({ entries, preferencesChanged, country }: MyData) => !entries.length && !preferencesChanged && !country;
 
 const LARGEST = 200 * 1024 * 1024;
-export const unpackCatalogue = (content: Buffer) => readCatalogueCopy(gunzipSync(content, { maxOutputLength: LARGEST }).toString('utf8'));
+export const unpackCatalogue = (content: Buffer, now: Date) =>
+  readCatalogueCopy(gunzipSync(content, { maxOutputLength: LARGEST }).toString('utf8'), now);
 export const packCatalogue = (copy: CatalogueCopy) => gzipSync(JSON.stringify(copy));
 
 /** Tells which list is in Drive, without reading it. */

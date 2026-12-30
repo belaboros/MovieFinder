@@ -92,7 +92,7 @@ A download loses its saved position only when it is finished, when it is older t
 
 - Whether a file in Drive is new is decided by Google's version number. The clocks of two Macs can differ.
 - Merging works per title: the newest change wins. A removed mark is kept as an empty entry, so an old copy cannot bring it back. The preferences and the country each count as one entry.
-- Without anything to upload, the application ends at once. After 5 seconds of uploading it offers "Exit without uploading" and "Cancel". What was not uploaded waits for the next start. Nothing is uploaded while the Mac shuts down.
+- Without anything to upload, the application ends at once. After 5 seconds of uploading it offers "Exit without uploading" and "Cancel". What was not uploaded waits for the next start. When another Mac has taken over in the meantime, the lists and preferences are still merged and uploaded, but not the movie list. If the window does not answer, the application ends without it after 10 to 15 seconds. Nothing is uploaded while the Mac shuts down.
 - A second start on the same Mac hands over to the first one, whose window comes to the front, and then ends.
 - At the start and then every hour, scores older than 7 days are removed, and an interrupted download continues.
 

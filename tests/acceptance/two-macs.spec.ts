@@ -96,3 +96,15 @@ test('STORE-4: another country chosen on another Mac waits for the user', async 
   await expect(notice).toBeHidden();
   expect(world.service.requests.filter((r) => r.path.startsWith('/shows'))).toEqual([]);
 });
+
+test('RUN-1: "Use it here" also works when the sign-in has ended', async () => {
+  const second = new Mac(world);
+  await second.start();
+  await second.invoke('connect_drive', CLIENT);
+  await expect(question(second)).toContainText('MovieFinder is open on');
+  world.google.endSignIns();
+  await question(second).getByRole('button', { name: 'Use it here' }).click();
+  await expect(question(second)).toBeHidden();
+  await mark(second, 'Saved title 00001', 'on watchlist').click();
+  await expect(second.window.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+});

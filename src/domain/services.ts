@@ -80,6 +80,9 @@ export interface SyncState {
   stopped: { reason: Reason; service: ServiceId; at: string } | null;
 }
 
+/** Nothing to go on with. */
+export const NO_JOB = { job: null, step: null, phase: 0, cursor: null } satisfies Partial<SyncState>;
+
 export interface TitleDetails {
   name: string;
   overview: string;

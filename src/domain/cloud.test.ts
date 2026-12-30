@@ -1,5 +1,7 @@
 import { isInUse, readCatalogueCopy, toCopiedTitle } from './cloud.ts';
 
+const NOW = new Date('2027-01-10T00:00:00Z');
+
 const title = (id: string) => ({
   id, kind: 'movie', imdbId: 'tt1', tmdbId: 1, name: `Title ${id}`, year: 2000, overview: 'About', genres: ['Drama'], poster: null, offer: 'store',
 });
@@ -12,14 +14,14 @@ test('STORE-3: a copied title has no scores, styles or links', () => {
 });
 
 test('reads the copy, and skips a few damaged titles', () => {
-  expect(readCatalogueCopy(write([...many, { id: 'x' }, null])).titles).toHaveLength(40);
-  expect(() => readCatalogueCopy(write([...many, 1, 2, 3]))).toThrow('Too many titles');
+  expect(readCatalogueCopy(write([...many, { id: 'x' }, null]), NOW).titles).toHaveLength(40);
+  expect(() => readCatalogueCopy(write([...many, 1, 2, 3]), NOW)).toThrow('Too many titles');
 });
 
 test('refuses another format and a newer version', () => {
-  expect(() => readCatalogueCopy(write([], { version: 2 }))).toThrow('newer version');
-  expect(() => readCatalogueCopy(write([], { country: '../x' }))).toThrow('not a copy');
-  expect(() => readCatalogueCopy('{')).toThrow();
+  expect(() => readCatalogueCopy(write([], { version: 2 }), NOW)).toThrow('newer version');
+  expect(() => readCatalogueCopy(write([], { country: '../x' }), NOW)).toThrow('not a copy');
+  expect(() => readCatalogueCopy('{', NOW)).toThrow();
 });
 
 test('P-11: another computer uses MovieFinder when its marker is younger than 5 minutes', () => {
@@ -29,4 +31,8 @@ test('P-11: another computer uses MovieFinder when its marker is younger than 5 
   expect(isInUse(marker(6), 'me', now)).toBe(false);
   expect(isInUse(marker(1), 'other', now)).toBe(false);
   expect(isInUse(null, 'me', now)).toBe(false);
+});
+
+test('a list from a Mac with a wrong clock counts as old', () => {
+  expect(readCatalogueCopy(write([], { refreshed: '2028-05-01T00:00:00.000Z' }), NOW).refreshed).toBe('2026-12-11T00:00:00.000Z');
 });

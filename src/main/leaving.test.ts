@@ -91,13 +91,34 @@ test('says why the upload failed, and tries again', async () => {
 test('ends also when the window does not answer', async () => {
   leaving = createLeaving({ needsUpload: () => true, upload: () => new Promise(() => {}), error: () => null, tell: () => {}, sayGoodbye: async () => {}, quit });
   leaving.request();
-  await pass(10_000);
+  await pass(15_000); // It got a second chance after 5 seconds.
   expect(quit).toHaveBeenCalledOnce();
 });
 
 test('does not hold the shutdown of the Mac', () => {
   leaving.force();
   expect(leaving.request()).toBe(true);
+});
+
+test('ends also when a window that answered before stops working', async () => {
+  let works = true;
+  const tell = vi.fn(() => works && frail.answer('seen'));
+  const frail: Leaving = createLeaving({ needsUpload: () => true, upload: async () => {}, error: () => null, tell, sayGoodbye: async () => {}, quit });
+  frail.request();
+  await pass(60_000);
+  expect(quit).not.toHaveBeenCalled(); // The window asks "Try again?".
+  works = false;
+  frail.request();
+  await pass(10_000);
+  expect(quit).toHaveBeenCalledOnce();
+});
+
+test('uploads again at exit after a shutdown that did not happen', async () => {
+  leaving.force();
+  expect(leaving.request()).toBe(true);
+  await pass(60_000);
+  expect(leaving.request()).toBe(false);
+  expect(steps()).toEqual(['uploading']);
 });
 
 test('an upload that fails before the window has answered is still shown', async () => {

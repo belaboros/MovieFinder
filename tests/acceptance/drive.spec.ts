@@ -144,6 +144,19 @@ test('UJ-3: a change that arrives after the warning leads to a new warning', asy
   expect(entriesIn(world.google)['3']).toMatchObject({ rating: 5 });
 });
 
+test('UJ-3: a replacement that fails says so, and changes nothing', async () => {
+  await mac.start();
+  await mac.connect();
+  markElsewhere('2');
+  await openPreferences();
+  await press('Replace the copy in Google Drive');
+  world.google.fail({ request: 'PATCH /upload', status: 403, reason: 'storageQuotaExceeded' });
+  await question().getByRole('button', { name: 'Replace the copy' }).click();
+  await expect(question().getByRole('alert').last()).toHaveText('Google Drive has no space left. Nothing was replaced.');
+  await question().getByRole('button', { name: 'Cancel' }).click();
+  expect(entriesIn(world.google)['2']).toMatchObject({ rating: 5 });
+});
+
 test('STORE-6: a sign-in that has ended can be renewed, and nothing is lost', async () => {
   await mac.start();
   await mac.connect();

@@ -119,3 +119,7 @@ describe('readMyData', () => {
     for (const text of ['', 'null', '[]', '{"version":1}', '{"entries":[]}']) expect(() => readMyData(text)).toThrow();
   });
 });
+
+test.each([{ preferences: 'xx' }, { preferencesChanged: 'yesterday' }, { countryChanged: 7 }])('%j counts as damage', (odd) => {
+  expect(readMyData(JSON.stringify({ version: 1, entries: [], preferences: {}, ...odd })).isDamaged).toBe(true);
+});

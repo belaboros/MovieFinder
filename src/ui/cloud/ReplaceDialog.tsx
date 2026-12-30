@@ -20,23 +20,29 @@ interface Props {
 export function ReplaceDialog({ side, loss, onClose }: Props) {
   const [approving, setApproving] = useState(loss);
   const [error, setError] = useState('');
+  const [isBusy, setBusy] = useState(false);
   const warning = lossText(side, approving);
 
   function replace(): void {
-    call<{ refused: Loss | null }>('replace_copy', { side, approved: approving }).then(
-      ({ refused }) => (refused ? setApproving(refused) : onClose()),
-      (problem: Error) => setError(problem.message),
-    );
+    setBusy(true);
+    setError('');
+    call<{ refused: Loss | null }>('replace_copy', { side, approved: approving })
+      .then(
+        ({ refused }) => (refused ? setApproving(refused) : onClose()),
+        (problem: Error) => setError(problem.message),
+      )
+      .finally(() => setBusy(false));
   }
   const choices = [
     { label: 'Cancel', onPress: onClose },
     { label: side === 'drive' ? 'Replace the copy' : 'Replace my data', onPress: replace },
   ];
   return (
-    <Question title={TITLES[side]} choices={choices} onClose={onClose}>
+    <Question title={TITLES[side]} choices={choices} isBusy={isBusy} {...(isBusy ? {} : { onClose })}>
       <p>{EFFECTS[side]}</p>
       {warning ? <p role="alert">{warning}</p> : <p>Nothing newer is lost.</p>}
-      {error && <p role="alert">{error}</p>}
+      {isBusy && <p role="status">Replacing</p>}
+      {error && <p role="alert">{error}. Nothing was replaced.</p>}
     </Question>
   );
 }

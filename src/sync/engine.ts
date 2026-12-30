@@ -1,5 +1,5 @@
 import { describeProblem, ServiceError, type Reason } from '../domain/request.ts';
-import { LARGEST_BATCH, type Catalogue, type Page, type ScoreService, type Store, type Sync, type SyncState } from '../domain/services.ts';
+import { LARGEST_BATCH, NO_JOB, type Catalogue, type Page, type ScoreService, type Store, type Sync, type SyncState } from '../domain/services.ts';
 import type { SyncStatus } from '../domain/sync-status.ts';
 import type { Kind, Title } from '../domain/title.ts';
 import { changesFrom, isTooOld, looksWrong, planFor, tooManySkipped, type Phase } from './plan.ts';
@@ -19,8 +19,6 @@ type ReadingPhase = Phase & { do: 'titles' | 'changes' };
 
 /** After these problems, a download may go on by itself. The others need the user, or cost requests without a result. */
 const PASSES_BY_ITSELF: Reason[] = ['offline', 'busy', 'limit'];
-const NO_JOB: Partial<SyncState> = { job: null, step: null, phase: 0, cursor: null };
-
 export function createSync({ catalogue, scores, store, now, onStatus, log }: Options): Sync {
   let running: Promise<void> | null = null;
   let stopping = false;

@@ -59,7 +59,9 @@ export function readMyData(text: string): { data: MyData; isDamaged: boolean } {
     preferencesChanged: isTime(preferencesChanged) ? preferencesChanged : null,
     entries: sound,
   };
-  return { data, isDamaged: sound.length < entries.length };
+  const isOdd = (time: unknown) => (time ?? null) !== null && !isTime(time);
+  const isDamaged = sound.length < entries.length || typeof preferences !== 'object' || isOdd(countryChanged) || isOdd(preferencesChanged);
+  return { data, isDamaged };
 }
 
 /** A value with the time of its last change. */
@@ -67,9 +69,11 @@ type Timed<T> = [value: T, changed: string | null];
 
 const DAY = 24 * 60 * 60 * 1000;
 
+export const isAhead = (time: string, now: Date) => Date.parse(time) > now.getTime() + DAY;
+
 /** A Mac with a wrong clock must not win for ever. */
 function plausible(time: string | null, now: Date): string | null {
-  return time !== null && Date.parse(time) > now.getTime() + DAY ? now.toISOString() : time;
+  return time !== null && isAhead(time, now) ? now.toISOString() : time;
 }
 
 /** The newest wins. With equal times the choice is arbitrary, but the same on every Mac. */

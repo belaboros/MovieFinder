@@ -59,7 +59,9 @@ export const isTooOld = (time: string | null, now: Date) =>
 
 /** One day of overlap, so that nothing between two refreshes is missed. */
 export function changesFrom(lastRefresh: string, now: Date): Date {
-  return new Date(Math.max(Date.parse(lastRefresh) - DAY, now.getTime() - LOOKS_BACK + 60_000));
+  const longAgo = now.getTime() - LOOKS_BACK + 60_000;
+  const from = Date.parse(lastRefresh) - DAY;
+  return new Date(from > now.getTime() ? longAgo : Math.max(from, longAgo)); // A time in the future says nothing.
 }
 
 /** More than 5% unreadable titles means that the service changed its format. */

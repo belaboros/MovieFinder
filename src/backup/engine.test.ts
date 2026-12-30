@@ -34,8 +34,11 @@ interface Mac {
   adopted: CatalogueCopy[];
   busy: { is: boolean };
   network: { down: boolean };
+  keychain: { locked: boolean };
   log: string[];
   mark(id: string, mark?: Mark, on?: boolean): void;
+  /** As after the end of the app. */
+  restart(): Backup;
   marks(): Record<string, string>;
 }
 
@@ -44,8 +47,12 @@ function newMac(name: string): Mac {
   const folder = temporaryFolder();
   const store = openStore(join(folder, 'moviefinder.db'), now);
   const keys: Partial<Record<ServiceName, string>> = {};
+  const keychain = { locked: false };
   const secrets = {
-    read: async (service: ServiceName) => keys[service] ?? null,
+    async read(service: ServiceName) {
+      if (keychain.locked) throw new Error('macOS did not allow it');
+      return keys[service] ?? null;
+    },
     save: async (service: ServiceName, key: string) => void (keys[service] = key),
     remove: async (service: ServiceName) => void delete keys[service],
   };
@@ -68,16 +75,23 @@ function newMac(name: string): Mac {
       return true;
     },
   };
-  const backup = createBackup({
+  const create = () => createBackup({
     signIn, files, store, sync, now, onStatus: () => {}, log: (line) => log.push(line), computerName: name, retryEvery: 20,
     createMarker: (options) => createMarker({ ...options, files, log: () => {}, renewEvery: 20 }),
   });
+  const started: Backup[] = [];
+  function restart(): Backup {
+    const fresh = create();
+    started.push(fresh);
+    return fresh;
+  }
+  const backup = restart();
   onTestFinished(async () => {
-    await backup.leave();
+    await Promise.all(started.map((one) => one.leave()));
     store.close();
   });
   return {
-    backup, store, folder, adopted, busy, network, log,
+    backup, store, folder, adopted, busy, network, keychain, log, restart,
     mark: (id, mark = 'watchlist', on = true) => store.saveEntry(id, changeEntry(store.entry(id), { mark, on })),
     marks: () => Object.fromEntries(store.myData().entries.map(({ id, watched, onWatchlist, onBlacklist }) => [id, (watched ? 'w' : '') + (onWatchlist ? 'l' : '') + (onBlacklist ? 'b' : '')])),
   };
@@ -392,6 +406,107 @@ describe('UJ-3: replacing one side', () => {
     expect(await mac.backup.replace('drive', EVERYTHING)).toMatchObject({ unreadable: true });
     expect(await mac.backup.replace('drive', { ...EVERYTHING, unreadable: true })).toBeNull();
     expect(inDrive().entries).toHaveLength(1);
+  });
+});
+
+describe('UJ-3: a replacement that fails', () => {
+  const full = () => google.fail({ request: 'PATCH /upload', status: 403, reason: 'storageQuotaExceeded' });
+
+  test('leaves both sides as they were when Drive should be replaced', async () => {
+    const [one, two] = await twoMacs();
+    two.mark('1');
+    await two.backup.synchronize();
+    full();
+    await expect(one.backup.replace('drive', EVERYTHING)).rejects.toThrow('no space left');
+    expect(one.marks()).toEqual({});
+    await one.backup.synchronize();
+    expect(one.marks()).toEqual({ '1': 'l' });
+  });
+
+  test('is done for this Mac, and the upload waits', async () => {
+    const [one, two] = await twoMacs();
+    two.mark('1');
+    await two.backup.synchronize();
+    pass();
+    one.mark('2');
+    full();
+    expect(await one.backup.replace('mac', EVERYTHING)).toBeNull();
+    expect(one.marks()).toEqual({ '1': 'l', '2': '' });
+    expect(one.backup.status()).toMatchObject({ waiting: { myData: true }, error: 'Google Drive has no space left' });
+  });
+
+  test('keeps a change that is made while Drive is replaced', async () => {
+    const mac = await usedMac();
+    const release = google.hold('PATCH /upload');
+    const before = count('PATCH /upload');
+    const replacing = mac.backup.replace('drive', EVERYTHING);
+    await vi.waitFor(() => expect(count('PATCH /upload')).toBe(before + 1));
+    mac.mark('3');
+    release();
+    await replacing;
+    expect(mac.marks()).toEqual({ '3': 'l' });
+    expect(mac.backup.status().waiting.myData).toBe(true);
+  });
+});
+
+describe('what goes wrong around the use', () => {
+  test('my data still arrives at the exit when another computer has taken over', async () => {
+    const one = await usedMac('One');
+    await one.backup.leave();
+    const two = newMac('Two');
+    await two.backup.connect(CLIENT);
+    const offline = one.restart(); // It has not asked who uses MovieFinder.
+    one.network.down = true;
+    await offline.start();
+    one.mark('1');
+    one.network.down = false;
+    await offline.finish();
+    expect(offline.status()).toMatchObject({ usedBy: 'Two', waiting: { myData: false } });
+    expect(inDrive().entries.map(({ id }) => id)).toEqual(['1']);
+  });
+
+  test('P-13: "Use it here" also works without a connection', async () => {
+    await usedMac('One');
+    const two = newMac('Two');
+    fill(two);
+    await two.backup.connect(CLIENT);
+    two.network.down = true;
+    await two.backup.takeOver();
+    expect(two.backup.status()).toMatchObject({ usedBy: null, connection: 'offline' });
+  });
+
+  test('a Keychain that cannot be read does not look like a Mac without Google Drive', async () => {
+    const mac = await usedMac();
+    mac.keychain.locked = true;
+    const again = mac.restart();
+    await again.start();
+    expect(again.status()).toMatchObject({ connection: 'expired', error: 'Google Drive needs a sign-in that MovieFinder can read from the Keychain' });
+  });
+
+  test('tries again when Google limits the requests', async () => {
+    const mac = await usedMac();
+    mac.mark('1');
+    google.fail({ request: 'GET /drive/v3/files', status: 429, times: 2 });
+    await mac.backup.synchronize();
+    expect(mac.backup.status().error).toBe('Google Drive is busy. Try again later');
+    await vi.waitFor(() => expect(mac.backup.status()).toMatchObject({ error: null, waiting: { myData: false } }), 5000);
+  });
+
+  test('a copied data folder counts as another computer', async () => {
+    const one = await usedMac('One');
+    const two = newMac('Two');
+    two.store.saveState({ cloud: one.store.state().cloud });
+    await two.backup.connect(CLIENT);
+    expect(two.backup.status().usedBy).toBe('One');
+  });
+
+  test('a list from the future does not stop newer ones', async () => {
+    const mac = await usedMac();
+    mac.store.saveState({ lastRefresh: '2029-01-01T00:00:00.000Z' });
+    await mac.backup.synchronize();
+    expect(mac.backup.status().waiting.movieData).toBe(false);
+    fill(mac, { count: 6 });
+    expect(mac.backup.status().waiting.movieData).toBe(true);
   });
 });
 

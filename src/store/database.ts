@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { NO_CLOUD, toCopiedTitle } from '../domain/cloud.ts';
 import { later, mergeMyData, type MyData } from '../domain/my-data.ts';
-import type { Store, SyncState, TitleDetails } from '../domain/services.ts';
+import { NO_JOB, type Store, type SyncState, type TitleDetails } from '../domain/services.ts';
 import type { ListedTitle } from '../domain/title-list.ts';
 import type { Title } from '../domain/title.ts';
 import { myTables, toEntry, type MyTables } from './my-data.ts';
@@ -322,6 +322,7 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
           lastRefresh: refreshed,
           incomplete: false,
           stopped: null,
+          ...NO_JOB, // An interrupted download would go on in the middle, without its first half.
         },
       });
       saveState({ newTitles: isKnown ? added : 0 });

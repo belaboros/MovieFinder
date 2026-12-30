@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Backup, CloudState, CloudStatus, DriveFiles, InUseMarker, Loss, Marker, Side, SignIn, Versions } from '../domain/cloud.ts';
-import { later, mergeMyData, NewerVersion, replaceMyData, type MyData } from '../domain/my-data.ts';
-import { describeProblem, ServiceError } from '../domain/request.ts';
+import { isAhead, later, mergeMyData, NewerVersion, replaceMyData, type MyData } from '../domain/my-data.ts';
+import { describeProblem, ServiceError, type Reason } from '../domain/request.ts';
 import type { Store, Sync } from '../domain/services.ts';
 import { isEmpty, keyOf, packCatalogue, packMyData, readListKey, unpackCatalogue, unpackMyData, writeListKey } from './content.ts';
 import { isApproved, lossOf, NOTHING } from './loss.ts';
@@ -23,6 +23,9 @@ interface Options {
   retryEvery?: number;
 }
 
+/** These problems can end by themselves, so MovieFinder tries again. */
+const PASSING: Reason[] = ['offline', 'busy', 'limit'];
+
 const NO_DATA: Omit<MyData, 'preferences'> = { version: 1, country: null, countryChanged: null, preferencesChanged: null, entries: [] };
 
 export function createBackup(options: Options): Backup {
@@ -36,15 +39,17 @@ export function createBackup(options: Options): Backup {
   let dataVersion = 1;
   let error: string | null = null;
   let retry: NodeJS.Timeout | undefined;
+  let hasLeft = false;
 
   const cloud = () => store.state().cloud;
   const saveCloud = (change: Partial<CloudState>) => store.saveState({ cloud: { ...cloud(), ...change } });
 
+  /** A copied data folder, for example on a new Mac, must not pass for the old Mac. */
   function computer(): string {
-    const known = cloud().computer;
-    if (known) return known;
+    const { computer: known, computerName } = cloud();
+    if (known && computerName === options.computerName) return known;
     const fresh = randomUUID();
-    saveCloud({ computer: fresh });
+    saveCloud({ computer: fresh, computerName: options.computerName });
     return fresh;
   }
   let marker: InUseMarker | undefined;
@@ -59,7 +64,9 @@ export function createBackup(options: Options): Backup {
     const { listCountry, lastRefresh, incomplete } = store.state();
     if (!lastRefresh || incomplete || listCountry !== store.myData().country) return false;
     const sent = readListKey(cloud().sentMovieData);
-    return sent?.country !== listCountry || lastRefresh > sent.refreshed;
+    if (sent?.country !== listCountry) return true;
+    // A list from the future was made by a Mac with a wrong clock.
+    return isAhead(sent.refreshed, now()) ? !isAhead(lastRefresh, now()) : lastRefresh > sent.refreshed;
   }
 
   function status(): CloudStatus {
@@ -76,7 +83,8 @@ export function createBackup(options: Options): Backup {
       error,
     };
   }
-  const tell = () => onStatus(status());
+  /** Work that still runs at the exit must not touch the store, which is closed by then. */
+  const tell = () => void (hasLeft || onStatus(status()));
 
   function giveWay(to: Marker): void {
     usedBy = to.name;
@@ -92,16 +100,19 @@ export function createBackup(options: Options): Backup {
     }
     error = problem.message;
     log(`${error} [${problem.detail}]`);
-    if (problem.reason === 'offline' || problem.reason === 'busy') {
+    if (PASSING.includes(problem.reason)) {
       if (problem.reason === 'offline') connection = 'offline';
       clearTimeout(retry);
-      retry = setTimeout(() => void start(), retryEvery).unref();
+      if (!hasLeft) retry = setTimeout(() => void start(), retryEvery).unref();
     } else if (problem.message === describeProblem('drive', 'key')) connection = 'expired';
+    // Without this, a Mac that was connected would look as if it had never been.
+    else if (problem.reason === 'keychain' && cloud().lastSynchronized) connection = 'expired';
   }
 
   /** One after the other, so that two pieces of work never see half of each other's changes. */
   let last: Promise<unknown> = Promise.resolve();
   function inTurn<T>(work: () => Promise<T>): Promise<T> {
+    hasLeft = false;
     working++;
     tell();
     const result = last.then(work).finally(() => {
@@ -134,7 +145,7 @@ export function createBackup(options: Options): Backup {
 
   /** Returns false when the list is of use, but cannot be taken over now. */
   function takeOverList(content: Buffer): boolean {
-    const copy = unpackCatalogue(content);
+    const copy = unpackCatalogue(content, now());
     saveCloud({ sentMovieData: writeListKey(copy) });
     const { listCountry, lastRefresh } = store.state();
     const isUseful = copy.country === store.myData().country && (copy.country !== listCountry || copy.refreshed > (lastRefresh ?? ''));
@@ -173,6 +184,7 @@ export function createBackup(options: Options): Backup {
   }
 
   function hasSucceeded(): void {
+    clearTimeout(retry);
     connection = 'connected';
     error = null;
     saveCloud({ lastSynchronized: now().toISOString() });
@@ -207,6 +219,15 @@ export function createBackup(options: Options): Backup {
     });
   }
 
+  /** Another computer may be in charge by now. Merging per title is safe all the same, and nothing stays behind. */
+  async function finish(): Promise<void> {
+    if (usedBy === null) await claimAndSynchronize();
+    if (usedBy === null) return;
+    await pullMyData(await files.versions());
+    if (isMyDataWaiting()) await writeMine(store.myData());
+    hasSucceeded();
+  }
+
   const synchronize = () => (connection === 'none' ? Promise.resolve() : quietly(claimAndSynchronize));
 
   /** A damaged file counts as a loss that nobody can measure. */
@@ -232,20 +253,31 @@ export function createBackup(options: Options): Backup {
     if (isUnreadable && side === 'mac') throw new Error('The copy in Google Drive is damaged, so it cannot be used');
     const loss = isUnreadable ? { ...NOTHING, unreadable: true } : side === 'drive' ? lossOf(other, mine) : lossOf(mine, other);
     if (!isApproved(loss, approved)) return loss;
-    if (!isUnreadable) {
-      const data = side === 'drive' ? replaceMyData(other, mine, now()) : replaceMyData(mine, other, now());
-      store.setMyData(data, { keepOld: side === 'mac' });
-      dataVersion++;
-    }
-    await writeMine(store.myData());
-    hasSucceeded();
+    if (side === 'mac') await replaceMine(replaceMyData(mine, other as MyData, now()));
+    else await replaceOther(isUnreadable ? mine : replaceMyData(other, mine, now()));
     return null;
+  }
+
+  /** The Mac changes only after Google has confirmed. Otherwise a later synchronization would still do what has failed. */
+  async function replaceOther(data: MyData): Promise<void> {
+    await writeMine(data);
+    store.setMyData(mergeMyData(store.myData(), data, now()).data);
+    dataVersion++;
+    hasSucceeded();
+  }
+
+  /** Done as soon as the Mac has changed. The new times can be uploaded later. */
+  async function replaceMine(data: MyData): Promise<void> {
+    store.setMyData(data, { keepOld: true });
+    dataVersion++;
+    await writeMine(store.myData()).then(hasSucceeded, remember);
   }
 
   return {
     status,
     start,
     synchronize,
+    finish: () => (connection === 'none' ? Promise.resolve() : quietly(finish)),
     async connect(client) {
       signingIn = true;
       error = null;
@@ -274,8 +306,9 @@ export function createBackup(options: Options): Backup {
     replace: (side, approved) => inTurn(() => replace(side, approved)),
     takeOver: () =>
       quietly(async () => {
+        usedBy = null; // Also when Google cannot be reached. The next attempt then asks again.
         await inUse().takeOver();
-        [usedBy, isClaimed] = [null, true];
+        isClaimed = true;
         await pullAndPush();
       }),
     keepCountry() {
@@ -285,6 +318,7 @@ export function createBackup(options: Options): Backup {
     },
     changed: tell,
     async leave() {
+      hasLeft = true;
       clearTimeout(retry);
       if (isClaimed) await marker?.release().catch((problem: Error) => log(`The marker could not be removed: ${problem.message}`));
       marker?.stop();

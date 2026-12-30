@@ -1,7 +1,6 @@
 import { join, resolve } from 'node:path';
 import { _electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { openStore } from '../../src/store/database.ts';
-import type { SyncStatus } from '../../src/domain/sync-status.ts';
 import type { SyncState } from '../../src/domain/services.ts';
 import type { Title, TitleScores } from '../../src/domain/title.ts';
 import type { StandIn } from '../stand-in/server.ts';
@@ -83,15 +82,11 @@ interface LaunchOptions {
   keepQuestion?: boolean;
 }
 
-/** The question whether to refresh. It does not come during the setup or a download. */
+/** The question whether to refresh. It comes right after the list, or not at all. */
 async function answerQuestion(window: Page): Promise<void> {
-  const comes = await window.evaluate(async () => {
-    const answer = await globalThis.window.movieFinder.invoke('get_sync_status', {});
-    if (!answer.ok) return false;
-    const { state, lastRefresh, error } = answer.value as SyncStatus;
-    return state !== 'running' && lastRefresh !== null && error === null;
-  });
-  if (comes) await window.getByRole('alertdialog').getByRole('button', { name: 'Not now' }).or(window.getByRole('button', { name: 'Cancel' })).click();
+  await window.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const question = window.getByRole('alertdialog').filter({ hasText: 'Refresh the movie data?' });
+  if (await question.isVisible()) await question.getByRole('button').last().click();
 }
 
 /** Starts the test build with its own data folder. Run `npm run build:test` first. */

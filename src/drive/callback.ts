@@ -1,4 +1,4 @@
-import { createServer, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 
 const PAGE = (text: string) =>
@@ -13,6 +13,9 @@ function show(response: ServerResponse, status: number, text: string): void {
   response.end(PAGE(text));
 }
 
+/** Any program on this Mac can send something that is not an address at all. */
+const addressOf = ({ url = '/' }: IncomingMessage) => URL.parse(url, 'http://127.0.0.1') ?? new URL('http://127.0.0.1/unreadable');
+
 export interface Callback {
   /** The temporary address on this Mac to which Google sends the browser. */
   address: string;
@@ -26,7 +29,7 @@ export async function waitForBrowser(state: string): Promise<Callback> {
   const answer = new Promise<{ code: string } | { error: string }>((done) => (finish = done));
   let isDone = false;
   const server = createServer((request, response) => {
-    const { pathname, searchParams } = new URL(request.url ?? '/', 'http://127.0.0.1');
+    const { pathname, searchParams } = addressOf(request);
     const [code, error] = [searchParams.get('code'), searchParams.get('error')];
     if (isDone || pathname !== '/' || searchParams.get('state') !== state || !(code || error)) {
       return show(response, 400, 'This page belongs to no sign-in. Start again in MovieFinder.');
