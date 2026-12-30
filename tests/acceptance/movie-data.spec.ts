@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { openStore } from '../../src/store/database.ts';
 import { KEYS, startStandIn, type StandIn } from '../stand-in/server.ts';
-import { fillStore, launchApp, newUserData, standInEnv, type Launched } from './launch.ts';
+import { fillStore, launchApp, newUserData, pressAtRest, standInEnv, type Launched } from './launch.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 let service: StandIn;
@@ -189,7 +189,7 @@ test('DATA-8: a refresh shows new titles while the user browses', async () => {
   await window.getByRole('button', { name: 'Refresh movie data' }).click();
   await expect(window.getByText('You can keep browsing.')).toBeVisible();
   await window.getByLabel('Sort by').selectOption('Title');
-  await card(window, 'Saved title 00001').getByRole('button', { name: /Show details/ }).press('End');
+  await pressAtRest(card(window, 'Saved title 00001').getByRole('button', { name: /Show details/ }), 'End');
   await expect(card(window, 'Saved title 00500')).toBeInViewport();
   release();
   await expect(window.getByText('2 new titles')).toBeVisible();

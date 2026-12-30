@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { startStandIn, type StandIn } from '../stand-in/server.ts';
-import { fillStore, fillWith, launchApp, newUserData, standInEnv, type Launched } from './launch.ts';
+import { fillStore, fillWith, launchApp, newUserData, pressAtRest, standInEnv, type Launched } from './launch.ts';
 
 let running: Launched;
 let service: StandIn;
@@ -194,7 +194,7 @@ test('RUN-4: the keyboard scrolls to the end and back', async () => {
   await expect(last).toBeInViewport();
   await window.keyboard.press('Home');
   await expect(first).toBeInViewport();
-  await first.getByRole('button', { name: /Show details/ }).press('End');
+  await pressAtRest(first.getByRole('button', { name: /Show details/ }), 'End');
   await expect(last).toBeInViewport();
   await expect(first.getByRole('button', { name: /Show details/ })).toBeFocused();
   await window.keyboard.press('Home');

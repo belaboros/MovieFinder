@@ -1,5 +1,5 @@
 import { join, resolve } from 'node:path';
-import { _electron, type ElectronApplication, type Page } from '@playwright/test';
+import { _electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { openStore } from '../../src/store/database.ts';
 import type { SyncState } from '../../src/domain/services.ts';
 import type { Title, TitleScores } from '../../src/domain/title.ts';
@@ -88,4 +88,21 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
   const window = await app.firstWindow();
   await window.getByRole('main').waitFor({ timeout: 10_000 });
   return { app, window, userData };
+}
+
+/**
+ * Focuses the element and presses the key once the page rests. The focus itself scrolls the element into view, and
+ * Chromium drops the scrolling of a key that is pressed before that has been drawn. No person is that fast.
+ */
+export async function pressAtRest(target: Locator, key: string): Promise<void> {
+  await target.focus();
+  await target.evaluate(async () => {
+    const main = document.querySelector('main');
+    const frame = () => new Promise((done) => requestAnimationFrame(done));
+    for (let still = 0, last = -1; still < 5; await frame()) {
+      still = main?.scrollTop === last ? still + 1 : 0;
+      last = main?.scrollTop ?? last;
+    }
+  });
+  await target.press(key);
 }
