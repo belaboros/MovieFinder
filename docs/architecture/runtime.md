@@ -8,7 +8,7 @@ The diagram shows the same action, opening the watchlist, started in two ways.
 
 | Component | Role in this flow |
 |---|---|
-| Bela | Clicks "Watchlist" |
+| The user | Clicks "Watchlist" |
 | `ui` | Applies the action with `applyViewAction` and draws the view |
 | `main` | Passes actions to the window, and remembers which view the window reported |
 | `test-server` | Offers `open_view` to Claude, and answers when the window has reported the new view |
@@ -26,13 +26,13 @@ Actions on data work in a similar way. The window and the test server both call 
 
 | Component | Role in this flow |
 |---|---|
-| Bela | Clicks "Watchlist" on a card, and perhaps "Undo" |
+| The user | Clicks "Watchlist" on a card, and perhaps "Undo" |
 | `ui` | Calls the command, shows the answer on that one title, and offers "Undo" for 7 seconds |
 | `commands` | Applies the rules between the lists. For example, a watched title leaves the watchlist |
 | `store` | Saves the change in the database before it answers, so a crash loses nothing |
 | `my-data.json` | The second copy. It is written within a second of a change, and when the application ends. At each start, the application takes over what is newer in it |
 
-"Undo" sends the earlier state of that title, so it never touches other titles. A refresh or another country never changes these entries. A title that has left Apple TV stays in the lists with a note.
+"Undo" sends the earlier state of that title, so it never touches other titles. A refresh or another country never changes these entries. A title that has left [Apple TV](https://tv.apple.com/) stays in the lists with a note.
 
 ## Showing a poster
 
@@ -44,7 +44,7 @@ The window asks for `app://moviefinder/posters/<title id>` and never learns the 
 
 | Component | Role in this flow |
 |---|---|
-| Bela | Clicks "Refresh movie data" and keeps browsing |
+| The user | Clicks "Refresh movie data" and keeps browsing |
 | `ui` | Calls the command `refresh_movie_data`, shows the progress, and reads the list again when it changed |
 | `commands`, `sync` | Start the job and lead it. There is never more than one job |
 | `catalogue`, `scores` | Ask the two services, and turn their answers into titles and scores |
@@ -71,7 +71,7 @@ It has two halves. The included titles and their scores come first and are shown
 | The new list is empty, or less than half of the old one for the same country | It is not published |
 | The database file is damaged | It is set aside, not deleted. The lists, ratings and preferences come back from the second copy, and the movie data is downloaded again |
 | A poster cannot be downloaded | The card shows the name. It is tried again after 10 minutes at the earliest |
-| Google Drive cannot be reached | The application works with the local data. It tries again every minute |
+| [Google Drive](https://workspace.google.com/products/drive/) cannot be reached | The application works with the local data. It tries again every minute |
 | Google Drive is full, or the sign-in has ended | The side bar says so. The changes wait on the Mac |
 | A file in Drive is damaged, or made by a newer version | It is not overwritten, and the local data stays. The user can replace a damaged copy |
 | A download for another country stops | The old list stays. The user can continue, or keep the old country without a new request |
@@ -84,7 +84,7 @@ A download loses its saved position only when it is finished, when it is older t
 
 | Component | Role in this flow |
 |---|---|
-| Bela | Opens MovieFinder and browses at once. Ends it with Cmd+Q, the menu or by closing the window |
+| The user | Opens MovieFinder and browses at once. Ends it with Cmd+Q, the menu or by closing the window |
 | `ui` | Shows the local list, asks whether to refresh the movie data, and reads the lists again when `backup` has changed them. Shows the upload at the exit |
 | `main` | Starts everything. At the exit, its part `leaving` waits for the upload |
 | `backup` | Merges what is newer in Drive, uploads what is newer here, and remembers which version it has seen |

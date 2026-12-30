@@ -26,13 +26,13 @@ Ideas for later are in the [backlog](backlog.md).
 |---|---|
 | Platform | Mac only (RUN-5) |
 | Home country | Chosen by the user, not fixed (PREF-1) |
-| Streaming provider | Apple TV only, including titles to rent or buy in Apple's store (DATA-9) |
-| Permanent storage | Google Drive |
-| Scores | IMDb, Tomatometer, Popcornmeter, TMDB user score and Metacritic Metascore |
+| Streaming provider | [Apple TV](https://tv.apple.com/) only, including titles to rent or buy in Apple's store (DATA-9) |
+| Permanent storage | [Google Drive](https://workspace.google.com/products/drive/) |
+| Scores | [IMDb](https://www.imdb.com/), Tomatometer, Popcornmeter, [TMDB](https://www.themoviedb.org/) user score and [Metacritic](https://www.metacritic.com/) Metascore |
 | Refresh | On first run, at start after asking, and on request (DATA-6 to DATA-8) |
 | Synchronization with Google Drive | At start, at exit without a question, and on request (STORE-4, STORE-5, STORE-7) |
 
-The owner asked for "all the ratings proposed by you and me". This is read as the five scores above. Trakt and Letterboxd were discussed but advised against, and the approved MVP design leaves them out.
+The owner asked for "all the ratings proposed by you and me". This is read as the five scores above. [Trakt](https://app.trakt.tv/) and [Letterboxd](https://letterboxd.com/) were discussed but advised against, and the approved MVP design leaves them out.
 
 ### Preferences
 
@@ -42,7 +42,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | PREF-2 | The user can set their current streaming subscriptions, such as Apple TV, Netflix and HBO. |
 | PREF-3 | The user can set genres of interest, such as sci-fi, thriller, comedy and drama. |
 | PREF-4 | The user can set styles or sub-genres, such as sitcom, slow-burning and dystopian. |
-| PREF-5 | The user can set preferred scores for the IMDb rating, the Rotten Tomatoes Tomatometer, the Rotten Tomatoes Popcornmeter, the TMDB user score and the Metacritic Metascore. The list of scores can grow. *Last two added 29 December 2026.* |
+| PREF-5 | The user can set preferred scores for the IMDb rating, the [Rotten Tomatoes](https://www.rottentomatoes.com/) Tomatometer, the Rotten Tomatoes Popcornmeter, the TMDB user score and the Metacritic Metascore. The list of scores can grow. *Last two added 29 December 2026.* |
 | PREF-6 | The user can choose whether the score conditions are combined with AND or OR. |
 
 ### Movie data
@@ -85,7 +85,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 |---|---|
 | STORE-1 | Data is kept in durable cloud storage, which is Google Drive. *Decided 29 December 2026.* |
 | STORE-2 | The cloud data is synchronized to the local disk, and the application works with that local copy. *Decided 29 December 2026.* |
-| STORE-3 | The movie data and the personal preferences are uploaded to the cloud storage. Scores and styles are not uploaded, because MDBList allows only local caching for 7 days. After a restore they are downloaded again. *Decided 29 December 2026.* |
+| STORE-3 | The movie data and the personal preferences are uploaded to the cloud storage. Scores and styles are not uploaded, because [MDBList](https://mdblist.com/) allows only local caching for 7 days. After a restore they are downloaded again. *Decided 29 December 2026.* |
 | STORE-4 | When the application exits and the Mac has something newer than Google Drive, it uploads without asking. This replaces the earlier rule to ask first. The owner chose this over also uploading during use, so changes made since the last synchronization are not yet in Google Drive. *Decided 30 December 2026.* |
 | STORE-5 | The user can synchronize by hand at any time, and can also replace the data in Google Drive or on the Mac with the other side. If the side to be replaced has something newer, the application warns the user, who must approve. *Decided 30 December 2026.* |
 | STORE-6 | The user connects Google Drive by signing in to Google in the application. The application confirms each upload. The owner first creates a free, private Google project once. *Decided 29 December 2026.* |
@@ -202,7 +202,7 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 | P-30 | Export the diagrams as SVG with system fonts, and show them in Markdown pages. | GitHub does not display HTML files as pages, and the default style loads fonts from Google. |
 | P-31 | Reject code when a function has a cyclomatic complexity above 10 or a cognitive complexity above 15, when modules depend on each other in a circle, or when a stable module depends on a less stable one. | These are common starting limits and can be tuned later. |
 | P-32 | Report afferent and efferent coupling per module, without a fixed limit at first. | Good values depend on the role of the module. The rules on circles and stability in P-31 already catch the harmful cases. |
-| P-33 | Use GitHub's own checks: code scanning, secret scanning, and Dependabot for vulnerable libraries. | They are [available for public repositories](https://docs.github.com/en/code-security/getting-started/github-security-features). |
+| P-33 | Use GitHub's own checks: code scanning, secret scanning, and [Dependabot](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/dependabot-quickstart) for vulnerable libraries. | They are [available for public repositories](https://docs.github.com/en/code-security/getting-started/github-security-features). |
 | P-34 | Claude merges a security fix automatically only when all tests and quality checks pass. Otherwise the pull request waits for the owner. | A wrong fix could otherwise break the application without anyone seeing it. |
 | P-35 | Run the automatic fixes with the [Claude Code GitHub Action](https://code.claude.com/docs/en/github-actions.md). | It can run on a schedule. It needs a Claude subscription token or API key stored as a GitHub secret, and each run uses that subscription or is billed. |
 | P-38 | Explain in the release notes how to allow the application at its first start. | macOS [blocks an unsigned application](https://flaviocopes.com/macos-open-anyway/) until the user allows it in System Settings. Signing is on the [backlog](backlog.md). |
@@ -215,7 +215,7 @@ Checked on 29 December 2026 from the sources' public pages. No API was called an
 
 Use two sources together:
 
-1. **[Streaming Availability API](https://www.movieofthenight.com/about/api) by Movie of the Night** for the catalogue. It is the only affordable source found that documents new, updated and removed titles per country and service, which is what DATA-2 needs.
+1. **[Streaming Availability API](https://developers.movieofthenight.com/) by Movie of the Night** for the catalogue. It is the only affordable source found that documents new, updated and removed titles per country and service, which is what DATA-2 needs.
 2. **[MDBList](https://mdblist.com/)** for the scores. It is the only affordable source found that covers IMDb, the Tomatometer and the Popcornmeter together.
 
 Styles and sub-genres (PREF-4) are the open gap. MDBList can [return keywords with each title](https://api.mdblist.com/docs/), so they may not need a third source. Whether the keywords are good enough needs a check.
@@ -224,9 +224,9 @@ The low-cost fallback for the catalogue is TMDB. It can list titles by service a
 
 ### Catalogue sources
 
-| | Streaming Availability API | TMDB | Watchmode |
+| | Streaming Availability API | TMDB | [Watchmode](https://api.watchmode.com/) |
 |---|---|---|---|
-| Availability per country | Yes, [70 countries](https://www.movieofthenight.com/about/api) | Yes, [by service and country](https://developer.themoviedb.org/reference/discover-movie.md), using JustWatch data | Yes, [54 countries, up to 3 on the free plan](https://api.watchmode.com/) |
+| Availability per country | Yes, [70 countries](https://www.movieofthenight.com/about/api) | Yes, [by service and country](https://developer.themoviedb.org/reference/discover-movie.md), using [JustWatch](https://www.justwatch.com/) data | Yes, [54 countries, up to 3 on the free plan](https://api.watchmode.com/) |
 | Changes only | Yes: [new, updated, removed, expiring and upcoming](https://docs.movieofthenight.com/resource/changes), up to 31 days back | Not for availability, as far as documented. The [per-movie changes page](https://developer.themoviedb.org/reference/movie-changes.md) does not mention it | Yes, but [only on paid plans](https://api.watchmode.com/) |
 | Limits | [1,000 requests a month free](https://www.movieofthenight.com/about/api/pricing), as a hard stop | About [40 requests a second](https://developer.themoviedb.org/docs/rate-limiting), which may change | [2,500 credits a month free](https://api.watchmode.com/) |
 | Cost | Free, then [$59, $99 or $299 a month](https://www.movieofthenight.com/about/api/pricing) | [Free for non-commercial use](https://developer.themoviedb.org/docs/faq) | Free, then [$349 or $599 a month](https://api.watchmode.com/) |
@@ -236,7 +236,7 @@ The Streaming Availability API also returns genres, release years, and IMDb and 
 
 ### Score sources
 
-| | MDBList | OMDb | IMDb datasets | Rotten Tomatoes |
+| | MDBList | [OMDb](https://omdbapi.com) | IMDb datasets | Rotten Tomatoes |
 |---|---|---|---|---|
 | IMDb rating | [Yes](https://mdblist.com/) | Yes | [Yes](https://data.imdb.com/non-commercial-datasets) | No |
 | Tomatometer | [Yes](https://mdblist.com/) | [Movies only](https://api.market/blog/proapi/rotten-tomatoes/best-rotten-tomatoes-api) | No | Yes |

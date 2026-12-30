@@ -7,7 +7,7 @@ The [release workflow](../.github/workflows/release.yml) runs after every merge.
 | Check | What stops the release |
 |---|---|
 | All tests | A failing unit test, acceptance test, type check, style check or quality limit |
-| Code scan (CodeQL) | Any open finding, also a small one |
+| Code scan ([CodeQL](https://codeql.github.com/)) | Any open finding, also a small one |
 | Libraries (`npm audit`) | Any known vulnerability, also in the tools that only build the application |
 | Secrets (gitleaks) | A key or password in any commit |
 | Packaged application | An incomplete signature, no first screen, debugging switched on, or a test server inside |

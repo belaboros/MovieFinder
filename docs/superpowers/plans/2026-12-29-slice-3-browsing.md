@@ -2,25 +2,25 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Bela uses MovieFinder daily on one Mac: filters and sorts the catalogue with posters, keeps a watchlist, watched titles, ratings and a blacklist, and sets preferences.
+**Goal:** The user works with MovieFinder daily on one Mac: filters and sorts the catalogue with posters, keeps a watchlist, watched titles, ratings and a blacklist, and sets preferences.
 
-**Architecture:** The window holds the compact list and filters it itself with pure rules from `domain`, so no click waits for the main process. Every change to Bela's own data goes through a command and is on disk before the window shows it. A new module `posters` downloads and keeps posters, and the window sees them as files of the app itself.
+**Architecture:** The window holds the compact list and filters it itself with pure rules from `domain`, so no click waits for the main process. Every change to the user's own data goes through a command and is on disk before the window shows it. A new module `posters` downloads and keeps posters, and the window sees them as files of the app itself.
 
 **Tech Stack:** As in slice 2. No new library.
 
 **Spec:** [MVP design](../specs/2026-12-29-moviefinder-mvp-design.md), slice 3 of section 13. Sections 4 to 7 and 10 give the rules. The [accepted prototype](https://claude.ai/code/artifact/1c8efa82-afd8-4fd6-b38f-af43ff753057) gives the layout and the texts.
 
-## What Bela can do afterwards
+## What the user can do afterwards
 
 | Included | Comes in slice 4 |
 |---|---|
 | Browse posters, with search, sorting and all filters of the prototype | Google sign-in, upload and restore |
-| Details with description, scores and links to IMDb and Rotten Tomatoes | The questions at start (refresh) and at exit (upload) |
+| Details with description, scores and links to [IMDb](https://www.imdb.com/) and [Rotten Tomatoes](https://www.rottentomatoes.com/) | The questions at start (refresh) and at exit (upload) |
 | Watchlist, watched, ratings 1 to 5 and blacklist, each with "Undo" | Protection against use on two computers |
 | Preferences for genres, styles and scores, and "Match my preferences" | |
 | Changing the home country | |
 
-The data that Bela downloaded with 0.2.0 stays. No new download is needed.
+The data that the user downloaded with 0.2.0 stays. No new download is needed.
 
 ## Choices made in this plan
 
@@ -47,7 +47,7 @@ Approving the plan accepts these additions to the design and the prototype.
 ## Review Focus
 
 1. **Version 0.3.0 opens the database of 0.2.0.** The 11,075 titles stay, and nothing is downloaded. If the change of the tables fails halfway, the old file still opens. Test in Task 2.
-2. **A title on the watchlist leaves Apple TV,** or the country changes. The entry stays, with "No longer on Apple TV". If the title comes back, it has its marks again. Tests in Tasks 2 and 7.
+2. **A title on the watchlist leaves [Apple TV](https://tv.apple.com/),** or the country changes. The entry stays, with "No longer on Apple TV". If the title comes back, it has its marks again. Tests in Tasks 2 and 7.
 3. **"Undo" after several quick changes.** It takes back only the last change to that one title, and leaves other titles alone. Test in Task 6.
 4. **The database is damaged.** Lists, ratings and preferences come back from the second copy. A damaged second copy does not stop the app, and is not overwritten. Tests in Task 2.
 5. **Scrolling quickly through 11,000 titles.** Posters that have left the view are not downloaded, and old ones are removed from the disk in time. Tests in Tasks 4 and 5.
@@ -317,14 +317,14 @@ The window asks for `app://moviefinder/posters/<title id>`. The content policy s
 **Files:** Modify `docs/architecture/*` with its diagrams, `README.md`, `package.json`, the design's sections 4, 5 and 12
 
 - [ ] **Step 1:** Update every architecture page, and redraw the component and runtime diagrams with Diagram Design, with `posters` and the second copy.
-- [ ] **Step 2:** All acceptance tests on Bela's Mac, in a temporary clone.
-- [ ] **Step 3: Trial on Bela's Mac.** First copy the data folder to a safe place on that Mac. Then open 0.3.0 with the data from 0.2.0. **No full download.** Check that the titles are all there, that posters appear and how much space they take.
+- [ ] **Step 2:** All acceptance tests on the owner's Mac, in a temporary clone.
+- [ ] **Step 3: Trial on the owner's Mac.** First copy the data folder to a safe place on that Mac. Then open 0.3.0 with the data from 0.2.0. **No full download.** Check that the titles are all there, that posters appear and how much space they take.
 - [ ] **Step 4:** Refresh once, at least a day after the first download, with about 66 catalogue requests at most. Record the number of changes, and the share of titles with a style after the word lists were widened.
 - [ ] **Step 5:** Fresh review of the whole branch, one pass of fixes, and all checks on GitHub.
-- [ ] **Step 6:** Set version 0.3.0. Ask Bela about merging and about the release.
+- [ ] **Step 6:** Set version 0.3.0. Ask the owner about merging and about the release.
 
 ## Done when
 
-- All acceptance tests pass on Linux, on Bela's Mac and on a GitHub Mac, and the speed limits are met on the Macs.
-- Bela's own data survives a restart, a crash, a refresh and a damaged database.
-- Bela opens 0.3.0 and finds the catalogue of 0.2.0 without a new download.
+- All acceptance tests pass on Linux, on the owner's Mac and on a GitHub Mac, and the speed limits are met on the Macs.
+- The user's own data survives a restart, a crash, a refresh and a damaged database.
+- The user opens 0.3.0 and finds the catalogue of 0.2.0 without a new download.

@@ -1,6 +1,6 @@
 # Connect MovieFinder to Google Drive
 
-MovieFinder can keep a copy of your watchlist, blacklist, watched titles, ratings, preferences and movie list in your own Google Drive. You need this copy when you change to another Mac, or when yours is lost.
+MovieFinder can keep a copy of your watchlist, blacklist, watched titles, ratings, preferences and movie list in your own [Google Drive](https://workspace.google.com/products/drive/). You need this copy when you change to another Mac, or when yours is lost.
 
 Google asks every program to identify itself, so you create a free project that only your own Google account can use. This takes about ten minutes, once.
 

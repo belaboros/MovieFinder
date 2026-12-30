@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** An empty MovieFinder app that Bela can download and open, with every automatic check in place before the first feature.
+**Goal:** An empty MovieFinder app that the user can download and open, with every automatic check in place before the first feature.
 
 **Architecture:** Electron main process and a React window that exchange typed messages. Actions on data live in `commands`. A test server in test builds calls the same actions. A module list in one file drives the dependency check, the coupling metrics and the architecture catalogue.
 
@@ -202,9 +202,9 @@ test('refuses two commands with the same name', () => {
 
 - [ ] **Step 1:** `ci.yml` runs on pull requests and on `main`, with read-only permissions and actions pinned to full commit ids. Job `checks` on Ubuntu: typecheck, lint, unit tests, `quality`, `npm audit --audit-level=high`. Job `acceptance` on `macos-latest`: test build and acceptance tests. On failure it uploads the Playwright report.
 - [ ] **Step 2:** `codeql.yml` scans JavaScript/TypeScript and workflow files on pull requests, on `main` and weekly. `dependabot.yml` checks npm and GitHub Actions weekly, with minor and patch updates grouped.
-- [ ] **Step 3:** Push and open the pull request. Expected: `checks`, `acceptance` and CodeQL pass. The `acceptance` job is the ADR trial on a GitHub Mac.
+- [ ] **Step 3:** Push and open the pull request. Expected: `checks`, `acceptance` and [CodeQL](https://codeql.github.com/) pass. The `acceptance` job is the ADR trial on a GitHub Mac.
 - [ ] **Step 4: Prove that the gate rejects.** On a temporary branch, add a function with a cyclomatic complexity of 11 and open a draft pull request. Expected: `checks` fails and names the function. Close it and delete the branch.
-- [ ] **Step 5:** Turn on secret scanning with push protection, Dependabot alerts, and a rule for `main` that requires `checks`, `acceptance` and CodeQL. If Claude's access does not allow this, give Bela the exact settings page and values.
+- [ ] **Step 5:** Turn on secret scanning with push protection, [Dependabot](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/dependabot-quickstart) alerts, and a rule for `main` that requires `checks`, `acceptance` and CodeQL. If Claude's access does not allow this, give the owner the exact settings page and values.
 
 ### Task 7: Architecture documentation
 
@@ -216,7 +216,7 @@ test('refuses two commands with the same name', () => {
 
 - [ ] **Step 1: Write the failing tests** for `checkArchitecture`: it reports a module missing from the catalogue in `components.md`, a catalogue row without a module, a `metrics.md` that differs from a fresh calculation, and a diagram that a page links but that does not exist.
 - [ ] **Step 2:** Run `npm test`. Expected: FAIL. Implement, then expect PASS.
-- [ ] **Step 3:** Draw three diagrams with Diagram Design in its `graphite` preset and system fonts, and export them as SVG: context (Bela, MovieFinder, the three services, the Keychain), components (section 3 of the design), and runtime (a click and a direct call reaching the same action). Planned parts are drawn dashed and labelled "planned".
+- [ ] **Step 3:** Draw three diagrams with Diagram Design in its `graphite` preset and system fonts, and export them as SVG: context (the user, MovieFinder, the three services, the Keychain), components (section 3 of the design), and runtime (a click and a direct call reaching the same action). Planned parts are drawn dashed and labelled "planned".
 - [ ] **Step 4:** Write the pages. Below each diagram there is a catalogue of exactly its components.
 
 | Page | Covers |
@@ -244,12 +244,12 @@ test('refuses two commands with the same name', () => {
 - [ ] **Step 3:** `release.yml` runs on tags `v*`. It stops if the tag differs from `package.json` or the tagged commit is not on `main`. It runs all checks, packages, runs `check.mjs`, and publishes a GitHub release with both files and their SHA-256 values. A manual run does the same without publishing.
 - [ ] **Step 4:** `docs/releasing.md` and the release notes explain how to allow the unsigned app at its first start on the current macOS.
 - [ ] **Step 5:** Run the workflow manually from the pull request branch. Expected: PASS, with the `.dmg` and `.zip` as build results.
-- [ ] **Step 6: Repeat the ADR trial on Bela's Mac.** Run `npm ci && npm run build:test && npm run test:acceptance` there. Record the result in ADR 0001 under "Still to confirm".
+- [ ] **Step 6: Repeat the ADR trial on the owner's Mac.** Run `npm ci && npm run build:test && npm run test:acceptance` there. Record the result in ADR 0001 under "Still to confirm".
 - [ ] **Step 7:** Commit "Add packaging and automatic releases".
 - [ ] **Step 8:** After the pull request is merged, tag `v0.1.0`. Expected: the release page offers both files.
 
 ## Done when
 
-- Bela has downloaded v0.1.0, opened it and clicked through the five views.
+- The owner has downloaded v0.1.0, opened it and clicked through the five views.
 - All checks pass on the pull request, and the deliberate violation in Task 6 was rejected.
-- The acceptance tests passed on Linux, on a GitHub Mac and on Bela's Mac.
+- The acceptance tests passed on Linux, on a GitHub Mac and on the owner's Mac.

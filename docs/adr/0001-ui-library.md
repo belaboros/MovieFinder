@@ -1,6 +1,6 @@
 # ADR 0001: UI library for the MovieFinder desktop app
 
-- **Status:** Accepted. Bela chose Electron and React on 29 December 2026.
+- **Status:** Accepted. The owner chose Electron and React on 29 December 2026.
 - **Date:** 29 December 2026
 - **Scope:** the desktop shell, the UI library inside it, and how Claude tests the result
 
@@ -19,7 +19,7 @@ The main reasons are the strongest tools for automated testing, and that the pro
 - Claude must be able to test the application automatically, including end-to-end user acceptance tests (UATs).
 - The UI must be user-friendly.
 - The clickable prototype is a web page.
-- Bela asked to include frameworks that agents can call directly, instead of simulating mouse clicks.
+- The owner asked to include frameworks that agents can call directly, instead of simulating mouse clicks.
 
 ## Two ways for Claude to test the app
 
@@ -130,7 +130,7 @@ The speed result covers simple data in memory. It does not include posters, a da
 
 On 29 December 2026 the first version of the real app repeated the trial:
 
-- **Bela's Mac** (macOS 27.3.1, M3 Max): all 15 acceptance tests of that day passed, and so did the check of the packaged app.
+- **The owner's Mac** (macOS 27.3.1, M3 Max): all 15 acceptance tests of that day passed, and so did the check of the packaged app.
 - **GitHub's Mac** (`macos-26-arm64`): all 19 acceptance tests passed.
 
 ## When to look at this again

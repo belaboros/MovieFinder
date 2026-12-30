@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Bela connects the two data services, chooses a country, downloads the real Apple TV catalogue with its scores, and sees it as a plain list that can be refreshed.
+**Goal:** The user connects the two data services, chooses a country, downloads the real [Apple TV](https://tv.apple.com/) catalogue with its scores, and sees it as a plain list that can be refreshed.
 
 **Architecture:** `sync` runs the download and the refresh. It knows only the interfaces in `domain/services.ts`, which `catalogue`, `scores`, `store` and `secrets` implement and `main` connects. New titles collect in a staging table and become visible in one step. The main process pushes progress to the window, which draws only the visible rows.
 
@@ -10,7 +10,7 @@
 
 **Spec:** [MVP design](../specs/2026-12-29-moviefinder-mvp-design.md), slice 2 of section 13. Sections 4, 5, 7, 9 and 10 give the rules. The results in section 12 change the refresh: it asks for "new" and "removed" instead of "updated".
 
-## What Bela can do afterwards
+## What the user can do afterwards
 
 | Included | Comes in slice 3 |
 |---|---|
@@ -27,8 +27,8 @@ The question at start whether to refresh (DATA-7) comes with the other start and
 - Module dependencies follow section 3 of the design: `catalogue`, `scores`, `store`, `secrets` and `sync` use only `domain`. `commands` uses `domain` and `sync`.
 - Tests never call the real services and never touch the real Keychain. Test data is invented.
 - Keys never appear in a log, an error message, a command line, or an answer to the window or the test server.
-- Limits: 1,000 catalogue requests per month, 1,000 MDBList requests per day, at most 200 titles per MDBList request.
-- Scores, styles and Rotten Tomatoes links are deleted 7 days after they were fetched.
+- Limits: 1,000 catalogue requests per month, 1,000 [MDBList](https://mdblist.com/) requests per day, at most 200 titles per MDBList request.
+- Scores, styles and [Rotten Tomatoes](https://www.rottentomatoes.com/) links are deleted 7 days after they were fetched.
 - "Data via MDBList", with a link, is visible wherever scores are visible.
 - At most three retries with growing pauses. If more than 5% of the titles in a download or refresh cannot be read, it stops and the old data stays.
 - A refresh looks back at most 31 days.
@@ -158,7 +158,7 @@ interface Store {
 **Interfaces:**
 - Consumes: `Catalogue`, `requestJson`
 - Produces: `createCatalogue(options: { key(): Promise<string>; onRequest(): void; fetch; wait; baseUrl?: string }): Catalogue`. The default address is `https://api.movieofthenight.com/v4`
-- Produces: `startStandIn(options?: { titles?: number }): Promise<{ catalogueUrl; scoresUrl; requests: { path: string; query: Record<string, string> }[]; fail(rule: { path: string; status: number; times: number; after?: number }): void; change(edit): void; close() }>`. It checks the keys, 20 titles or 25 changes per page, and has invented titles that include one with a missing name, one without a TMDB id, one with only `addon`, and one both included and for sale
+- Produces: `startStandIn(options?: { titles?: number }): Promise<{ catalogueUrl; scoresUrl; requests: { path: string; query: Record<string, string> }[]; fail(rule: { path: string; status: number; times: number; after?: number }): void; change(edit): void; close() }>`. It checks the keys, 20 titles or 25 changes per page, and has invented titles that include one with a missing name, one without a [TMDB](https://www.themoviedb.org/) id, one with only `addon`, and one both included and for sale
 
 - [ ] **Step 1: Write the failing contract tests**
 
@@ -215,13 +215,13 @@ interface Store {
 | Test | Assertion |
 |---|---|
 | Reading | An existing item is returned. No item gives `null`. A refusal by the user throws "macOS did not allow MovieFinder to read the key" |
-| Saving over an item that Bela created by hand | The existing item is changed, with its own account name. There is still one item |
+| Saving over an item that the user created by hand | The existing item is changed, with its own account name. There is still one item |
 | The key is never on a command line | The stand-in tool records its arguments. None contains the key |
 | `Security: keys survive in a real Keychain` (Mac only) | Saves, reads and replaces a key in a temporary keychain file, which is deleted afterwards. The user's own Keychain is not opened |
 
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Implement with `/usr/bin/security`. Saving uses its `-i` mode, which reads the command from the input.
-- [ ] **Step 4:** Run the unit tests, and the last test on Bela's Mac. Expected: PASS.
+- [ ] **Step 4:** Run the unit tests, and the last test on the owner's Mac. Expected: PASS.
 - [ ] **Step 5:** Commit "Keep the service keys in the Keychain".
 
 ### Task 6: Download and refresh
@@ -318,7 +318,7 @@ interface Store {
 
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Implement. Missing scores show a dash. Progress shows how many titles have arrived, because the service does not say how many there are.
-- [ ] **Step 4:** Run the tests. Expected: PASS on Linux and on Bela's Mac.
+- [ ] **Step 4:** Run the tests. Expected: PASS on Linux and on the owner's Mac.
 - [ ] **Step 5:** Commit "Add setup, the title list and refreshing".
 
 ### Task 9: Documentation, the real trial and version 0.2.0
@@ -326,15 +326,15 @@ interface Store {
 **Files:** Modify `docs/architecture/*` with its diagrams, `docs/first-start.md`, `README.md`, `.github/dependabot.yml`, `package.json`, and the design's section 12
 
 - [ ] **Step 1:** Update every architecture page and redraw the component, context and runtime diagrams with Diagram Design. Add how to get both keys to `docs/first-start.md`.
-- [ ] **Step 2:** Let Dependabot leave `@types/node` at major version 24, which matches the Node version inside Electron.
-- [ ] **Step 3: Real trial on Bela's Mac.** Build the release version there and let Bela do the setup in the window, or do it for them if they prefer. This uses about 600 of the 1,000 free catalogue requests of the month, so it happens **once**, in the app's normal data folder, and Bela keeps the result. Look at the log only, not at the keys.
-- [ ] **Step 4:** Record in the design's section 12: number of titles, requests and minutes; the share of titles per score; how long poster addresses stay valid; the share of titles with at least one style, before and after improving the keyword lists from the saved counts. **Below half, Bela decides about the style filter before slice 3.**
+- [ ] **Step 2:** Let [Dependabot](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/dependabot-quickstart) leave `@types/node` at major version 24, which matches the Node version inside Electron.
+- [ ] **Step 3: Real trial on the owner's Mac.** Build the release version there and let the owner do the setup in the window, or do it for them if they prefer. This uses about 600 of the 1,000 free catalogue requests of the month, so it happens **once**, in the app's normal data folder, and the owner keeps the result. Look at the log only, not at the keys.
+- [ ] **Step 4:** Record in the design's section 12: number of titles, requests and minutes; the share of titles per score; how long poster addresses stay valid; the share of titles with at least one style, before and after improving the keyword lists from the saved counts. **Below half, the owner decides about the style filter before slice 3.**
 - [ ] **Step 5:** Do a refresh at least a day later and record the number of changes. This does not hold up the release.
-- [ ] **Step 6:** Fresh review of the whole branch, one pass of fixes, all checks on GitHub, and Bela's approval to merge.
-- [ ] **Step 7:** Set version 0.2.0 before the merge. After it, push the tag `v0.2.0` from Bela's Mac, if Bela agrees again.
+- [ ] **Step 6:** Fresh review of the whole branch, one pass of fixes, all checks on GitHub, and the owner's approval to merge.
+- [ ] **Step 7:** Set version 0.2.0 before the merge. After it, push the tag `v0.2.0` from the owner's Mac, if the owner agrees again.
 
 ## Done when
 
-- All acceptance tests pass on Linux, on Bela's Mac and on a GitHub Mac.
-- Bela sees the real Dutch catalogue in the released app.
+- All acceptance tests pass on Linux, on the owner's Mac and on a GitHub Mac.
+- The owner sees the real Dutch catalogue in the released app.
 - The open questions in section 12 of the design are answered.
