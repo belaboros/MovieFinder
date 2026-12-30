@@ -7,11 +7,11 @@ export type ChangePreferences = (change: Partial<Preferences>) => void;
 const read = () => call<Preferences>('get_preferences');
 
 /** Every change is shown at once and saved. When that fails, the saved preferences come back. */
-export function usePreferences(onError: (error: Error) => void): [Preferences | null, ChangePreferences] {
+export function usePreferences(onError: (error: Error) => void, dataVersion: number | undefined): [Preferences | null, ChangePreferences] {
   const [preferences, setPreferences] = useState<Preferences | null>(null);
   useEffect(() => {
     void read().then(setPreferences);
-  }, []);
+  }, [dataVersion]);
   const change = useCallback<ChangePreferences>(
     (given) => {
       if (!preferences) return;

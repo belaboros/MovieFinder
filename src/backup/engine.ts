@@ -92,8 +92,8 @@ export function createBackup(options: Options): Backup {
     }
     error = problem.message;
     log(`${error} [${problem.detail}]`);
-    if (problem.reason === 'offline') {
-      connection = 'offline';
+    if (problem.reason === 'offline' || problem.reason === 'busy') {
+      if (problem.reason === 'offline') connection = 'offline';
       clearTimeout(retry);
       retry = setTimeout(() => void start(), retryEvery).unref();
     } else if (problem.message === describeProblem('drive', 'key')) connection = 'expired';
@@ -202,6 +202,7 @@ export function createBackup(options: Options): Backup {
       account = await signIn.account();
       if (account === null) return;
       connection = 'connected';
+      tell();
       await claimAndSynchronize();
     });
   }

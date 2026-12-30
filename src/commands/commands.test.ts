@@ -17,7 +17,7 @@ function setUp(keys: Partial<Record<ServiceName, string>> = {}) {
   const checkKey = vi.fn(async (service: ServiceId, key: string) => {
     if (key.startsWith('wrong')) throw new ServiceError(service, 'key');
   });
-  const sync = { status: vi.fn(() => ({ state: 'ready' })), start: vi.fn(), refresh: vi.fn() };
+  const sync = { status: vi.fn(() => ({ state: 'ready' })), start: vi.fn(), refresh: vi.fn(), renewScores: vi.fn() };
   const details: Record<string, TitleDetails> = {
     '1': { name: 'One & only', overview: 'Long text', poster: null, imdbId: 'tt123', rottenTomatoes: 'https://www.rottentomatoes.com/m/one' },
     odd: { name: 'Odd', overview: '', poster: null, imdbId: 'tt1/../evil', rottenTomatoes: 'https://evil.example/' },

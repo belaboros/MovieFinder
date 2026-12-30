@@ -4,6 +4,7 @@ import type { SyncStatus } from '../../domain/sync-status.ts';
 import { call } from '../call.ts';
 import { ScoreRows } from '../preferences/ScoreRows.tsx';
 import { Taste } from '../preferences/Taste.tsx';
+import { useCloud } from '../cloud/use-cloud.ts';
 import { Brand } from '../Sidebar.tsx';
 import { FULL_DOWNLOAD } from '../texts.ts';
 import type { ChangePreferences } from '../use-preferences.ts';
@@ -22,6 +23,10 @@ interface Props {
   onBegin(): void;
   /** The first titles have arrived. */
   onEnd(): void;
+  /** Everything came from Google Drive, so there was nothing to choose or download. */
+  onRestored(): void;
+  /** The user is at the first step, so the setup must not end by itself when a list comes from Google Drive. */
+  onConnecting(isConnecting: boolean): void;
 }
 
 function TooFewRequests({ left }: { left: number }) {
@@ -33,11 +38,22 @@ function TooFewRequests({ left }: { left: number }) {
   );
 }
 
+/** A list from Google Drive does not end the first step, because the keys may still be missing. A download does. */
+function useConnecting(status: SyncStatus, hasDrive: boolean, onConnecting: Props['onConnecting']) {
+  const [mayConnect, setConnecting] = useState(!status.country);
+  const isConnecting = mayConnect && (!status.country || hasDrive);
+  useEffect(() => onConnecting(isConnecting), [isConnecting, onConnecting]);
+  return [isConnecting, setConnecting] as const;
+}
+
 /** Shown until the first titles have arrived. */
-export function Setup({ status, preferences, onChange, onBegin, onEnd }: Props) {
+export function Setup({ status, preferences, onChange, onBegin, onEnd, onRestored, onConnecting }: Props) {
   const [chosen, setChosen] = useState(0);
-  const [country, setCountry] = useState('');
-  const step = status.country ? DOWNLOAD : chosen;
+  const [picked, setPicked] = useState('');
+  const cloud = useCloud();
+  const [isConnecting, setConnecting] = useConnecting(status, !!cloud && cloud.connection !== 'none', onConnecting);
+  const step = status.country && !isConnecting ? DOWNLOAD : chosen;
+  const country = picked || (cloud?.countryElsewhere ?? '');
   const heading = useRef<HTMLHeadingElement>(null);
   // Otherwise the keyboard would start again at the top of the window after each step.
   useEffect(() => heading.current?.focus(), [step]);
@@ -46,11 +62,20 @@ export function Setup({ status, preferences, onChange, onBegin, onEnd }: Props) 
     return onEnd;
   }, [onBegin, onEnd]);
 
-  const onBack = () => setChosen(step - 1);
+  function onBack(): void {
+    setConnecting(step === 1);
+    setChosen(step - 1);
+  }
   const onNext = () => setChosen(step + 1);
+  function leaveConnect(): void {
+    setConnecting(false);
+    if (!status.country) return onNext();
+    onRestored();
+    if (status.scoresExpired || status.scoresMissing) void call('renew_scores');
+  }
   const steps = [
-    () => <ConnectStep onNext={onNext} />,
-    () => <CountryStep country={country} onCountry={setCountry} onBack={onBack} onNext={onNext} />,
+    () => <ConnectStep status={status} onNext={leaveConnect} />,
+    () => <CountryStep country={country} onCountry={setPicked} onBack={onBack} onNext={onNext} />,
     () => (
       <>
         <p className="intro">Choose what you usually enjoy. You can change this at any time in Preferences.</p>

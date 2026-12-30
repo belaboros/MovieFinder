@@ -315,6 +315,37 @@ button[data-disabled] {
   border-radius: 8px;
   background: var(--side-hover);
 }
+.cloud {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: auto;
+  font-size: 14px;
+}
+.cloud > span {
+  padding: 0 4px;
+  color: var(--muted);
+}
+.cloud > .link {
+  padding: 0 4px;
+}
+.cloud > .side-button {
+  align-self: stretch;
+}
+.cloud ~ .job,
+.cloud ~ .refresh {
+  margin-top: 0;
+}
+.drive-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+}
+.drive-actions .link {
+  min-height: 44px;
+}
 .refresh > span {
   padding: 0 4px;
   color: var(--muted);

@@ -1,6 +1,7 @@
 import { join, resolve } from 'node:path';
 import { _electron, type ElectronApplication, type Locator, type Page } from '@playwright/test';
 import { openStore } from '../../src/store/database.ts';
+import type { SyncStatus } from '../../src/domain/sync-status.ts';
 import type { SyncState } from '../../src/domain/services.ts';
 import type { Title, TitleScores } from '../../src/domain/title.ts';
 import type { StandIn } from '../stand-in/server.ts';
@@ -78,6 +79,19 @@ interface LaunchOptions {
   env?: Record<string, string>;
   /** Starts without data, so that the setup appears. */
   fresh?: boolean;
+  /** Keeps the question at the start. Without it, the test answers "Not now". */
+  keepQuestion?: boolean;
+}
+
+/** The question whether to refresh. It does not come during the setup or a download. */
+async function answerQuestion(window: Page): Promise<void> {
+  const comes = await window.evaluate(async () => {
+    const answer = await globalThis.window.movieFinder.invoke('get_sync_status', {});
+    if (!answer.ok) return false;
+    const { state, lastRefresh, error } = answer.value as SyncStatus;
+    return state !== 'running' && lastRefresh !== null && error === null;
+  });
+  if (comes) await window.getByRole('alertdialog').getByRole('button', { name: 'Not now' }).or(window.getByRole('button', { name: 'Cancel' })).click();
 }
 
 /** Starts the test build with its own data folder. Run `npm run build:test` first. */
@@ -86,7 +100,8 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
   if (!opts.fresh && !opts.userData) fillStore(userData);
   const app = await _electron.launch({ args: [...extraArgs, APP_ROOT], env: appEnv(userData, opts.env) });
   const window = await app.firstWindow();
-  await window.getByRole('main').waitFor({ timeout: 10_000 });
+  await window.getByRole('main').waitFor({ timeout: 10_000, state: 'attached' });
+  if (!opts.keepQuestion) await answerQuestion(window);
   return { app, window, userData };
 }
 

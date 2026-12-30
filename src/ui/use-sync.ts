@@ -11,8 +11,8 @@ export interface MovieData {
   showEntry(id: string, entry: Entry): void;
 }
 
-/** The state of the movie data, kept up to date by messages from the main process. */
-export function useSync(): MovieData {
+/** The state of the movie data, kept up to date by messages from the main process. A new `dataVersion` reads the list again. */
+export function useSync(dataVersion: number | undefined): MovieData {
   const [status, setStatus] = useState<SyncStatus | null>(null);
   const [titles, setTitles] = useState<ListedTitle[] | null>(null);
   const version = status?.listVersion;
@@ -33,7 +33,7 @@ export function useSync(): MovieData {
     return () => {
       outdated = true;
     };
-  }, [version]);
+  }, [version, dataVersion]);
 
   const showEntry = useCallback((id: string, entry: Entry) => {
     setTitles((list) => list && list.map((title) => (title.id === id ? { ...title, entry } : title)));

@@ -4,6 +4,7 @@ import type { SyncStatus } from '../../domain/sync-status.ts';
 import type { View } from '../../domain/views.ts';
 import type { ViewAction } from '../../bridge/contract.ts';
 import { useCallback, type RefObject } from 'react';
+import { CountryNotice } from '../cloud/CountryNotice.tsx';
 import { Credit } from '../Credit.tsx';
 import { count, countryName, describePreferences } from '../texts.ts';
 import type { ChangeEntry } from '../use-entries.ts';
@@ -43,6 +44,7 @@ function Notices({ status, onAction }: { status: SyncStatus; onAction(action: Vi
   }
   return (
     <>
+      <CountryNotice status={status} />
       {noticesFor(status).map((text) => (
         <p key={text} className="notice">
           {text}

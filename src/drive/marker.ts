@@ -6,7 +6,7 @@ interface Options {
   onLost(to: Marker): void;
   log(line: string): void;
   /** In milliseconds. */
-  renewEvery?: number;
+  renewEvery?: number | undefined;
 }
 
 const FILE = 'in-use.json';

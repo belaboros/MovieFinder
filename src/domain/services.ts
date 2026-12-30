@@ -134,6 +134,8 @@ export interface Sync {
   resume(): void;
   /** Shows a list that was downloaded elsewhere, and gets only the scores. Refuses while something runs. */
   adopt(copy: CatalogueCopy): boolean;
+  /** Gets only the scores of the visible list again. */
+  renewScores(): void;
   /** Removes scores that are too old to keep. */
   tidyUp(): void;
   /** Resolves when nothing is running. */

@@ -215,7 +215,10 @@ export async function startGoogle({ port = 0 } = {}): Promise<Google> {
       lasting.delete(new URLSearchParams((await bodyOf(request)).toString()).get('token') ?? '');
       return send(response, 200, {});
     }
-    await drive(request, url, response);
+    // An app that is killed in a test cuts its request off.
+    await drive(request, url, response).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ECONNRESET') throw error;
+    });
   });
   await new Promise<void>((done) => server.listen(port, '127.0.0.1', done));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

@@ -230,7 +230,7 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
   }
 
   function begin(change: Partial<SyncState>): void {
-    log(`Starting a ${change.job} for ${change.country}`);
+    log(`Starting: ${change.job} for ${change.country ?? store.state().country}`);
     store.startJob({
       step: null,
       phase: 0,
@@ -275,6 +275,11 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     begin({ country, job: 'download', replace: hasList, incomplete: store.state().incomplete || !hasList });
   }
 
+  function renewScores(): void {
+    const { listCountry, job, newTitles } = store.state();
+    if (!running && listCountry && (!job || job === 'scores')) begin({ job: 'scores', newTitles });
+  }
+
   function mayGoOn({ stopped }: SyncState): boolean {
     if (!stopped || stopped.service === 'scores') return true;
     if (stopped.reason !== 'limit') return PASSES_BY_ITSELF.includes(stopped.reason);
@@ -303,10 +308,10 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
       if (running) return false;
       store.importCatalogue(copy);
       listVersion++;
-      const { lastRefresh, newTitles } = store.state();
-      begin({ country: copy.country, job: 'scores', lastRefresh, newTitles });
+      renewScores();
       return true;
     },
+    renewScores,
     tidyUp() {
       if (store.removeExpiredScores() === 0) return;
       listVersion++;
