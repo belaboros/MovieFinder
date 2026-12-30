@@ -43,7 +43,7 @@ interface Mac {
 }
 
 /** Another computer with its own folder and Keychain. */
-function newMac(name: string): Mac {
+function newMac(name: string, renewEvery = 20): Mac {
   const folder = temporaryFolder();
   const store = openStore(join(folder, 'moviefinder.db'), now);
   const keys: Partial<Record<ServiceName, string>> = {};
@@ -77,7 +77,7 @@ function newMac(name: string): Mac {
   };
   const create = () => createBackup({
     signIn, files, store, sync, now, onStatus: () => {}, log: (line) => log.push(line), computerName: name, retryEvery: 20,
-    createMarker: (options) => createMarker({ ...options, files, log: () => {}, renewEvery: 20 }),
+    createMarker: (options) => createMarker({ ...options, files, log: () => {}, renewEvery }),
   });
   const started: Backup[] = [];
   function restart(): Backup {
@@ -104,8 +104,8 @@ function fill({ store }: Mac, { country = 'nl', count = 5 } = {}): void {
   store.publish('replace', { markNew: false, state: { listCountry: country, lastRefresh: now().toISOString() } });
 }
 /** A Mac in use, with the first upload done. */
-async function usedMac(name = 'One'): Promise<Mac> {
-  const mac = newMac(name);
+async function usedMac(name = 'One', renewEvery?: number): Promise<Mac> {
+  const mac = newMac(name, renewEvery);
   fill(mac);
   await mac.backup.connect(CLIENT);
   return mac;
@@ -145,7 +145,7 @@ describe('synchronizing', () => {
   });
 
   test('UJ-2: an exit with one change needs only four requests', async () => {
-    const mac = await usedMac();
+    const mac = await usedMac('One', MINUTE); // As in normal use, so that no renewal comes in between.
     mac.mark('1');
     google.requests.length = 0;
     await mac.backup.finish();
