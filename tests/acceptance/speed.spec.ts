@@ -78,7 +78,7 @@ test('RUN-3: fast with 11,000 titles, also during a refresh', async () => {
   await expect(window.getByText('You can keep browsing.')).toBeVisible();
   await measureAll(window, 'during a refresh');
   release();
-  await expect(window.getByText('300 new titles')).toBeVisible();
+  await expect(window.getByRole('status', { name: 'Number of titles' })).toHaveText('11,300 titles'); // The list follows the message.
 
   await window.evaluate(() => document.querySelector('main')!.scrollTo(0, 1e9));
   await expect(window.getByRole('article').last()).toBeInViewport({ ratio: 0.9 });
