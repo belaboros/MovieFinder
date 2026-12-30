@@ -42,8 +42,8 @@ interface Mac {
   marks(): Record<string, string>;
 }
 
-/** Another computer with its own folder and Keychain. */
-function newMac(name: string, renewEvery = 20): Mac {
+/** Another computer with its own folder and Keychain. Tests about the marker let it be renewed often. */
+function newMac(name: string, renewEvery = MINUTE): Mac {
   const folder = temporaryFolder();
   const store = openStore(join(folder, 'moviefinder.db'), now);
   const keys: Partial<Record<ServiceName, string>> = {};
@@ -145,7 +145,7 @@ describe('synchronizing', () => {
   });
 
   test('UJ-2: an exit with one change needs only four requests', async () => {
-    const mac = await usedMac('One', MINUTE); // As in normal use, so that no renewal comes in between.
+    const mac = await usedMac();
     mac.mark('1');
     google.requests.length = 0;
     await mac.backup.finish();
@@ -522,7 +522,7 @@ describe('what goes wrong around the use', () => {
 
 describe('RUN-1: two computers', () => {
   test('the second one waits, takes over, and nothing is lost', async () => {
-    const one = await usedMac('One');
+    const one = await usedMac('One', 20);
     const two = newMac('Two');
     fill(two);
     await two.backup.connect(CLIENT);
