@@ -23,7 +23,7 @@ You need Node.js 24 or later.
 | `npm run metrics:write` | Updates the metrics page |
 | `npm run package:mac` | Builds the `.dmg` and `.zip`, on a Mac |
 
-[Releasing a version](docs/releasing.md) is automatic after a tag.
+[Releasing a version](docs/releasing.md) is automatic after a merge with a new version number, when all checks and security scans are green.
 
 ### Let Claude use the application directly
 
