@@ -1,6 +1,6 @@
 # MovieFinder requirements
 
-Last updated: 29 December 2026
+Last updated: 30 December 2026
 
 MovieFinder is a desktop application that helps its user find the next movie or series to watch.
 
@@ -96,7 +96,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 
 ### Development
 
-*All decided 29 December 2026.*
+*All decided 29 December 2026, unless another date is given.*
 
 | ID | Requirement |
 |---|---|
@@ -115,6 +115,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | DEV-13 | The UI library is selected in an architecture decision record (ADR). It compares the alternatives on how well they support fully automated testing by Claude and on user-friendliness. It includes the latest UI frameworks that agents can call directly. |
 | DEV-14 | The end-to-end user acceptance tests click through the screen with Playwright, and their result decides whether a change passes. Agents can also call the application directly, to prepare tests and check the results. |
 | DEV-15 | The UI is built with Electron and React. The reasons and the discarded alternatives are in [ADR 0001](adr/0001-ui-library.md). |
+| DEV-16 | A new version is released automatically when all tests and all security and vulnerability checks are green on exactly the code being released. No manually created version tag is needed: a new version number on the main branch starts the release. *Decided 30 December 2026.* |
 
 Superpowers is a set of skills for coding agents. It first works out a written design with the owner and waits for approval. It then writes a plan of small tasks, and builds each one test-first with code reviews.
 
@@ -141,7 +142,7 @@ Diagram Design is also an agent skill. An agent such as Claude draws each diagra
 
 The owner accepted these on 29 December 2026 by approving the [MVP design](superpowers/specs/2026-12-29-moviefinder-mvp-design.md), which changed P-14 and P-27. They keep their IDs because the design refers to them.
 
-IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5, P-26 by DEV-13, P-28 by DEV-11, and P-37 by DEV-12.
+IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5, P-26 by DEV-13, P-28 by DEV-11, P-36 by DEV-16, and P-37 by DEV-12.
 
 ### Movie data
 
@@ -198,7 +199,6 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 | P-33 | Use GitHub's own checks: code scanning, secret scanning, and Dependabot for vulnerable libraries. | They are [available for public repositories](https://docs.github.com/en/code-security/getting-started/github-security-features). |
 | P-34 | Claude merges a security fix automatically only when all tests and quality checks pass. Otherwise the pull request waits for the owner. | A wrong fix could otherwise break the application without anyone seeing it. |
 | P-35 | Run the automatic fixes with the [Claude Code GitHub Action](https://code.claude.com/docs/en/github-actions.md). | It can run on a schedule. It needs a Claude subscription token or API key stored as a GitHub secret, and each run uses that subscription or is billed. |
-| P-36 | Publish a release automatically when a version tag is created and all checks pass. | The owner decides when, and the rest needs no manual work. |
 | P-38 | Explain in the release notes how to allow the application at its first start. Look at signing again before sharing the application with others. | macOS [blocks an unsigned application](https://flaviocopes.com/macos-open-anyway/) until the user allows it in System Settings. Signing needs the Apple Developer Program, at [99 USD a year](https://developer.apple.com/help/account/membership/program-enrollment). |
 
 ## 3. Data source comparison
