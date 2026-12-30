@@ -124,3 +124,12 @@ test('disconnecting also tells Google, and works without a network', async () =>
   await setUp().disconnect();
   expect(keychain).toEqual({});
 });
+
+test('an item in the Keychain that somebody else made does not count as a sign-in', async () => {
+  for (const item of [{}, null, 5, { account: 'somebody' }]) {
+    keychain.drive = Buffer.from(JSON.stringify(item)).toString('base64url');
+    expect(await setUp().account()).toBeNull();
+    await expect(setUp().accessToken()).rejects.toMatchObject({ reason: 'key' });
+  }
+  expect(google.requests).toEqual([]);
+});

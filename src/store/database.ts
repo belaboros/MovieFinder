@@ -83,11 +83,11 @@ const toListedTitle = (row: Row): ListedTitle => ({
   tmdbId: row.tmdb_id as number | null,
   name: String(row.name),
   year: row.year as number | null,
-  genres: JSON.parse(String(row.genres)),
+  genres: JSON.parse(String(row.genres)) as ListedTitle['genres'],
   hasPoster: row.has_poster === 1,
   offer: row.offer as ListedTitle['offer'],
-  scores: JSON.parse(String(row.scores ?? '{}')),
-  styles: JSON.parse(String(row.styles ?? '[]')),
+  scores: JSON.parse(String(row.scores ?? '{}')) as ListedTitle['scores'],
+  styles: JSON.parse(String(row.styles ?? '[]')) as ListedTitle['styles'],
   isNew: row.is_new === 1,
   entry: toEntry(row),
 });
@@ -144,7 +144,7 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
 
   function state(): SyncState {
     const row = db.prepare('SELECT value FROM state WHERE id = 1').get();
-    return { ...NOTHING_YET, ...(row ? JSON.parse(String(row.value)) : {}) };
+    return { ...NOTHING_YET, ...(row ? (JSON.parse(String(row.value)) as Partial<SyncState>) : {}) };
   }
   function saveState(change: Partial<SyncState>): void {
     const before = state();
@@ -300,7 +300,7 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
       const rows = db.prepare("SELECT * FROM titles WHERE offer <> 'gone' OR id IN (SELECT title_id FROM entries) ORDER BY id").all();
       const read = (row: object) => {
         const { imdb_id: imdbId, tmdb_id: tmdbId, genres, ...rest } = row as Row;
-        return toCopiedTitle({ ...rest, imdbId, tmdbId, genres: JSON.parse(String(genres)) });
+        return toCopiedTitle({ ...rest, imdbId, tmdbId, genres: JSON.parse(String(genres)) as unknown });
       };
       const titles = rows.map(read).filter((title) => title !== null);
       return { version: 1, country: listCountry, refreshed: lastRefresh, incomplete, titles };

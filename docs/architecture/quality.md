@@ -25,6 +25,20 @@ The limits are in [`quality/limits.json`](../../quality/limits.json). A comment 
 
 The check also refuses what it cannot see: files outside a module folder, other file types, imports from outside `src/`, and `import.meta.glob`. One gap remains: it does not measure code that stands outside a function.
 
+## Mistakes that are caught early
+
+These checks also run on every pull request. Each was added because a review, a failed test or the owner had to correct the same mistake before.
+
+| Check | Where | Prevents |
+|---|---|---|
+| Data from a file or a service is checked before it is used | `eslint.config.js`, for `src/` | Damaged or foreign data that passes for good data |
+| Work that nobody waits for, and a `switch` that misses a case | `eslint.config.js`, for `src/` | Problems that nobody sees |
+| An address from a request is read with `URL.parse` | `eslint.config.js`, for `src/` | An unreadable address that stops the application |
+| A test presses a scrolling key only when the page rests | `eslint.config.js`, for `tests/acceptance/` | Tests that fail by chance on a slow Mac |
+| The documentation does not name its author | `quality/documentation.ts` | Text that fits only one user |
+| The first mention of a service in a document is a link | `quality/services.json` | Names that readers cannot place |
+| Diagrams show the user as a stick man | `quality/documentation.ts` | People who look like software |
+
 ## Tests
 
 | Level | Tool | Proves |

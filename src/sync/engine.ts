@@ -118,7 +118,7 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
       store.saveScores(await scores.scores(batch.kind, batch.ids));
     } catch (error) {
       if (!(error instanceof ServiceError)) throw error;
-      remember(error);
+      remember(error as ServiceError);
       return true;
     }
     store.saveState({ cursor: String(number + 1) });
@@ -134,7 +134,7 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
       (last && job === 'download' && looksWrong(store.counts(), read, mayShrink) && `only ${store.counts().staging} titles arrived`);
     if (!problem) return;
     const error = new ServiceError('catalogue', 'data', problem);
-    remember(error);
+    remember(error as ServiceError);
     store.saveState(NO_JOB); // Going on from here would only end here again.
     throw error;
   }
@@ -208,7 +208,7 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
   /** Keeps the position of a download, whatever happened. Only a refresh starts over, because it is short. */
   function giveUp(error: unknown): void {
     if (stopping || !store.state().job) return;
-    if (error instanceof ServiceError) remember(error);
+    if (error instanceof ServiceError) remember(error as ServiceError);
     else remember(new ServiceError('catalogue', 'internal', error instanceof Error ? error.message : String(error)));
     if (store.state().job === 'refresh') store.saveState(NO_JOB);
   }
