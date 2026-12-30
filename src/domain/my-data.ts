@@ -47,12 +47,12 @@ export function checkVersion(version: unknown): void {
 
 /** Reads what is sound, and tells whether something was not. */
 export function readMyData(text: string): { data: MyData; isDamaged: boolean } {
-  const { version, country, countryChanged, preferences, preferencesChanged, entries } = JSON.parse(text) ?? {};
+  const { version, country, countryChanged, preferences, preferencesChanged, entries } = (JSON.parse(text) ?? {}) as Partial<Record<keyof MyData, unknown>>;
   checkVersion(version);
   if (!Array.isArray(entries)) throw new Error('This is not a copy of my data');
   const sound = entries.map(readEntry).filter((entry) => entry !== null);
   const data: MyData = {
-    version,
+    version: 1,
     country: typeof country === 'string' && /^[a-z]{2}$/.test(country) ? country : null,
     countryChanged: isTime(countryChanged) ? countryChanged : null,
     preferences: readPreferences(preferences),

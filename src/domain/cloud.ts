@@ -42,7 +42,7 @@ const LOST_AT_MOST = 0.05;
 const UNKNOWN_AGE = 30 * 24 * 60 * 60 * 1000;
 
 export function readCatalogueCopy(text: string, now: Date): CatalogueCopy {
-  const { version, country, refreshed, incomplete, titles } = JSON.parse(text) ?? {};
+  const { version, country, refreshed, incomplete, titles } = (JSON.parse(text) ?? {}) as Partial<Record<keyof CatalogueCopy, unknown>>;
   checkVersion(version);
   const isSound = isText(country) && /^[a-z]{2}$/.test(country) && isText(refreshed) && !Number.isNaN(Date.parse(refreshed));
   if (!isSound || !Array.isArray(titles)) throw new Error('This is not a copy of the movie data');

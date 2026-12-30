@@ -38,6 +38,11 @@ const isTokens = (value: unknown): value is Tokens => {
   return typeof token === 'string' && typeof seconds === 'number';
 };
 
+const isSaved = (value: unknown): value is Saved => {
+  const { id, secret, refreshToken, account } = (value ?? {}) as Partial<Record<keyof Saved, unknown>>;
+  return [id, secret, refreshToken, account].every((part) => typeof part === 'string');
+};
+
 const REFUSALS: Record<string, string> = {
   invalid_client: 'Google does not know this client ID and secret. Check both',
   unauthorized_client: 'Google does not allow this client ID. Its type must be "Desktop app"',
@@ -74,9 +79,10 @@ export function createSignIn({ secrets, openInBrowser, now, fetch, wait, address
     });
     if (text === null) return null;
     try {
-      return JSON.parse(Buffer.from(text, 'base64url').toString('utf8'));
+      const found: unknown = JSON.parse(Buffer.from(text, 'base64url').toString('utf8'));
+      return isSaved(found) ? found : null; // Somebody else's item. A new sign-in replaces it.
     } catch {
-      return null; // Somebody else's item. A new sign-in replaces it.
+      return null;
     }
   }
 

@@ -25,6 +25,30 @@ The limits are in [`quality/limits.json`](../../quality/limits.json). A comment 
 
 The check also refuses what it cannot see: files outside a module folder, other file types, imports from outside `src/`, and `import.meta.glob`. One gap remains: it does not measure code that stands outside a function.
 
+## Mistakes that are caught early
+
+These checks run before each commit and on every pull request. Most were added because a review, a failed test or the owner had to correct the same mistake before.
+
+| Check | Where | Prevents |
+|---|---|---|
+| Data from a file or a service is checked before it is used | `eslint.config.js`, for `src/` | Damaged or foreign data that passes for good data |
+| Work that nobody waits for, and a `switch` that misses a case | `eslint.config.js`, for `src/` | Problems that nobody sees |
+| An address from a request is read with `URL.parse` | `eslint.config.js`, for `src/` | An unreadable address that stops the application |
+| A test presses a scrolling key only when the page rests | `eslint.config.js`, for `tests/acceptance/` | Tests that fail by chance on a slow Mac |
+| The documentation does not name its author | `quality/documentation.ts` | Text that fits only one user |
+| The first mention of a service in a document is a link | `quality/services.json` | Names that readers cannot place |
+| Diagrams show the user as a stick man | `quality/documentation.ts` | People who look like software |
+
+## When the checks run
+
+| Moment | Checks |
+|---|---|
+| Before each commit | Type check, linter and quality checks, by the hook in `.githooks/`. `npm install` switches it on |
+| On every pull request | The same, the unit tests, a search for vulnerable libraries, CodeQL, and the acceptance tests |
+| Before every release | All of these again, and a search for secrets |
+
+The hook can be skipped, and it reads the files on the disk instead of the commit. So the checks on the pull request decide.
+
 ## Tests
 
 | Level | Tool | Proves |
@@ -32,5 +56,7 @@ The check also refuses what it cannot see: files outside a module folder, other 
 | Unit | Vitest | The rules and each module. The service modules run against a stand-in server with invented data |
 | Acceptance | Playwright, on a Mac | Each requirement, through the real window. These decide |
 | Release check | A script | The packaged application starts, and its protections are on |
+
+A pull request that changes only documentation (`docs/` and the `.md` files in the main folder) skips the acceptance tests. Every other pull request runs them, and so does every release.
 
 The name of each acceptance test starts with the requirement that it proves.

@@ -106,7 +106,7 @@ export function createDriveFiles({ signIn, now, fetch, wait, addresses = GOOGLE 
     async versions() {
       await find('');
       const found = (Object.keys(TYPES) as FileName[]).map((name) => [name, versionOf(known.get(name))]);
-      return Object.fromEntries(found.filter(([, version]) => version !== undefined));
+      return Object.fromEntries(found.filter(([, version]) => version !== undefined)) as Awaited<ReturnType<DriveFiles['versions']>>;
     },
     async read(name) {
       const file = await find(name);

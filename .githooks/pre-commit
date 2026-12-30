@@ -1,0 +1,20 @@
+#!/bin/sh
+# Runs the fast checks at the same time, before each commit. `npm install` switches this hook on.
+# It reads the files on the disk, also when only a part of them is committed. The pull request checks the commit itself.
+out="$(mktemp -d)" || exit 1
+trap 'rm -rf "$out"' EXIT
+
+for check in typecheck lint quality; do
+  { npm run --silent "$check" > "$out/$check" 2>&1 || touch "$out/$check.failed"; } &
+done
+wait
+
+failed=0
+for check in typecheck lint quality; do
+  [ -e "$out/$check.failed" ] || continue
+  failed=1
+  echo "✗ npm run $check"
+  cat "$out/$check"
+done
+[ "$failed" = 0 ] || echo "Nothing was committed. Correct the problems above and commit again."
+exit "$failed"

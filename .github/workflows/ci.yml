@@ -30,7 +30,32 @@ jobs:
       - run: npm run quality
       - run: npm audit --audit-level=high
 
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs-only: ${{ steps.files.outputs.docs-only }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          # On a pull request, this is a merge commit. Its first parent is the target branch.
+          fetch-depth: 2
+          persist-credentials: false
+      - id: files
+        if: github.event_name == 'pull_request'
+        run: |
+          # Without the detection of renames, a file that moves into docs/ also counts at its old place.
+          files="$(git diff --name-only --no-renames HEAD^1 HEAD)"
+          echo "$files"
+          docs=false
+          if [ -n "$files" ] && ! grep -qvE '^(docs/.*|[^/]+\.md)$' <<< "$files"; then docs=true; fi
+          echo "docs-only=$docs" | tee -a "$GITHUB_OUTPUT"
+
+  # A change to documentation cannot break the app, and GitHub has few free Macs. GitHub counts a skipped job as passed.
+  # A release always runs this job, and so does a pull request whose scope is unknown.
   acceptance:
+    needs: scope
+    if: ${{ !cancelled() && (github.event_name != 'pull_request' || needs.scope.outputs.docs-only != 'true') }}
     runs-on: macos-latest
     timeout-minutes: 15
     steps:

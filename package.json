@@ -21,7 +21,8 @@
     "test": "vitest run",
     "test:acceptance": "playwright test",
     "postinstall": "install-electron",
-    "quality": "tsx quality/metrics.ts && tsx quality/architecture.ts",
+    "prepare": "git config core.hooksPath .githooks || exit 0",
+    "quality": "tsx quality/metrics.ts && tsx quality/architecture.ts && tsx quality/documentation.ts",
     "metrics:write": "tsx quality/metrics.ts --write",
     "package:mac": "npm run build && electron-builder --mac --publish never",
     "check:release": "node tests/release/check.mjs"
@@ -45,7 +46,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.4.0",
     "dependency-cruiser": "18.9.1",
-    "electron": "45.8.2",
+    "electron": "45.8.3",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
     "eslint": "10.17.0",
