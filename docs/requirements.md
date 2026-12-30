@@ -28,7 +28,7 @@ This document has five parts:
 | Permanent storage | Google Drive |
 | Scores | IMDb, Tomatometer, Popcornmeter, TMDB user score and Metacritic Metascore |
 | Refresh | On first run, at start after asking, and on request (DATA-6 to DATA-8) |
-| Upload | At exit after asking, and on request (STORE-4, STORE-5) |
+| Synchronization with Google Drive | At start, at exit without a question, and on request (STORE-4, STORE-5, STORE-7) |
 
 The owner asked for "all the ratings proposed by you and me". This is read as the five scores above. Trakt and Letterboxd were discussed but advised against, and the approved MVP design leaves them out.
 
@@ -84,12 +84,16 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | STORE-1 | Data is kept in durable cloud storage, which is Google Drive. *Decided 29 December 2026.* |
 | STORE-2 | The cloud data is synchronized to the local disk, and the application works with that local copy. *Decided 29 December 2026.* |
 | STORE-3 | The movie data and the personal preferences are uploaded to the cloud storage. Scores and styles are not uploaded, because MDBList allows only local caching for 7 days. After a restore they are downloaded again. *Decided 29 December 2026.* |
-| STORE-4 | Before the application exits, it asks the user whether to upload. *Decided 29 December 2026.* |
-| STORE-5 | The user can start "upload movie data" at any time. *Decided 29 December 2026.* |
+| STORE-4 | When the application exits and the Mac has something newer than Google Drive, it uploads without asking. This replaces the earlier rule to ask first. The owner chose this over also uploading during use, so changes made since the last synchronization are not yet in Google Drive. *Decided 30 December 2026.* |
+| STORE-5 | The user can synchronize by hand at any time, and can also replace the data in Google Drive or on the Mac with the other side. If the side to be replaced has something newer, the application warns the user, who must approve. *Decided 30 December 2026.* |
 | STORE-6 | The user connects Google Drive by signing in to Google in the application. The application confirms each upload. The owner first creates a free, private Google project once. *Decided 29 December 2026.* |
-| RUN-1 | The application prevents the same user from running it in multiple instances, on one computer or on several. *Decided 29 December 2026.* |
+| STORE-7 | When the application starts, it compares the local data with Google Drive and gets what is newer there. *Decided 30 December 2026.* |
+| STORE-8 | Google Drive durably keeps the data that the user produces, such as the watchlist, blacklist, preferences and ratings. The user can switch easily between computers, and loses no personal data even if the laptop is lost. *Decided 30 December 2026.* |
+| STORE-9 | Synchronization is fast and efficient. *Decided 30 December 2026.* |
+| STORE-10 | The data in Google Drive is not encrypted by the application. The owner considers it not sensitive, and Google's own protection sufficient. *Decided 30 December 2026.* |
+| RUN-1 | The application prevents the same user from running it in multiple instances, on one computer or on several. This is a must-have. *Decided 29 December 2026, confirmed 30 December 2026.* |
 | RUN-2 | The application runs locally on the user's computer. *Decided 29 December 2026.* |
-| RUN-3 | The application is fast and responsive when it works with the locally downloaded data. Refresh and upload may be slower. *Decided 29 December 2026.* |
+| RUN-3 | The application is fast and responsive when it works with the locally downloaded data. A refresh of the movie data may be slower. For synchronization, see STORE-9. *Decided 29 December 2026.* |
 | RUN-4 | The user interface is user-friendly. *Stated 29 December 2026.* |
 | RUN-5 | The MVP supports only Mac. *Decided 29 December 2026.* |
 | RUN-6 | The application uses the dark theme "Charcoal", in the style of YouTube's dark mode: neutral near-black, light grey buttons, blue links and the Roboto font. *Decided 29 December 2026.* |
@@ -140,7 +144,7 @@ Diagram Design is also an agent skill. An agent such as Claude draws each diagra
 
 ## 2. Accepted proposals
 
-The owner accepted these on 29 December 2026 by approving the [MVP design](superpowers/specs/2026-12-29-moviefinder-mvp-design.md), which changed P-14 and P-27. They keep their IDs because the design refers to them.
+The owner accepted these on 29 December 2026 by approving the [MVP design](superpowers/specs/2026-12-29-moviefinder-mvp-design.md), which changed P-14 and P-27. P-16 changed on 30 December 2026 with the approved Google Drive plan. They keep their IDs because the design refers to them.
 
 IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and BROWSE-5, P-26 by DEV-13, P-28 by DEV-11, P-36 by DEV-16, and P-37 by DEV-12.
 
@@ -178,7 +182,7 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 |---|---|---|
 | P-8 | Keep the local copy in a SQLite database. Google Drive itself is now agreed in STORE-1. | It gives fast filtering and sorting without a server. |
 | P-15 | Include watched marks, personal ratings, the watchlist and the blacklist in every upload, with the preferences. | STORE-3 names only movie data and preferences, but this data cannot be downloaded again. |
-| P-16 | Save every change to the local disk at once. If the user skips the upload or the application crashes, offer the upload again at the next start. | Uploads happen only on request or at exit, so Drive can be behind the local copy. |
+| P-16 | Save every change to the local disk at once. If an upload was skipped or failed, or the application crashed, upload at the next start without asking. | Drive can be behind the local copy until the next synchronization. |
 | P-17 | On first execution, restore an existing copy from Drive before downloading movie data. | The user keeps their own data when they move to a new computer. |
 | P-9 | Synchronize exported files in a visible Drive folder, not the live database file. | A live database file can be corrupted by syncing, and Google [deletes the hidden app folder](https://developers.google.com/workspace/drive/api/guides/appdata) when the app is disconnected. |
 | P-10 | On one computer, use a local lock. Opening the application again brings the running window to the front. | This is reliable without a network. |
