@@ -15,11 +15,11 @@ MovieFinder asks for two free keys at the first start. If they are already in yo
 
 | Service | Where to get the key |
 |---|---|
-| Streaming Availability | Create a free account at [movieofthenight.com](https://www.movieofthenight.com/about/api) |
-| MDBList | Sign in at [mdblist.com](https://mdblist.com/), open **Preferences** and look for the API key |
+| [Streaming Availability](https://developers.movieofthenight.com/) | Create a free account at [movieofthenight.com](https://www.movieofthenight.com/about/api) |
+| [MDBList](https://mdblist.com/) | Sign in at [mdblist.com](https://mdblist.com/), open **Preferences** and look for the API key |
 
 The first download uses about 600 of the 1,000 free requests that Streaming Availability gives you each month. It continues by itself if you close MovieFinder in between.
 
 ## Keep a copy in Google Drive
 
-This is optional, but without it your lists exist only on this Mac. [Connect Google Drive](https://github.com/belaboros/MovieFinder/blob/main/docs/google-drive.md) explains the steps. If you used MovieFinder on another Mac before, connect Google Drive first: your lists and the movie list then come from there.
+This is optional, but without it your lists exist only on this Mac. [Connect Google Drive](https://github.com/belaboros/MovieFinder/blob/main/docs/google-drive.md) explains the steps. If you used MovieFinder on another Mac before, connect [Google Drive](https://workspace.google.com/products/drive/) first: your lists and the movie list then come from there.

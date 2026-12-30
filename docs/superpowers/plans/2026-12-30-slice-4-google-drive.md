@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The user's lists, ratings, preferences and catalogue have a lasting copy in Google Drive. A new Mac continues from that copy, and two Macs do not overwrite each other.
+**Goal:** The user's lists, ratings, preferences and catalogue have a lasting copy in [Google Drive](https://workspace.google.com/products/drive/). A new Mac continues from that copy, and two Macs do not overwrite each other.
 
 **The owner's goals (30 December 2026):** reliable storage for the data that the user makes, easy switching between computers, and nothing lost when the laptop is lost. Fast synchronization. Protection against use at the same time is a must. No encryption by MovieFinder: Google protects the files well enough, and the data is not sensitive.
 
@@ -62,7 +62,7 @@ Approving the plan accepts these additions to the design and the prototype.
 - The constraints of [slice 1](2026-12-29-slice-1-foundation.md#global-constraints), [slice 2](2026-12-29-slice-2-movie-data.md#global-constraints) and [slice 3](2026-12-29-slice-3-browsing.md#global-constraints) stay valid.
 - `drive` and `backup` depend only on `domain`. `commands` may also use `backup`. The quality check and section 3 of the design get both modules.
 - The client ID, client secret and refresh token are one Keychain item, `MovieFinder-GoogleDrive`. The access token stays in memory. None of them, nor a sign-in code, ever appears in a log, an error message, an address shown to the user, or an answer to the window or the test server.
-- Scores, styles, keywords and Rotten Tomatoes links are never uploaded (STORE-3).
+- Scores, styles, keywords and [Rotten Tomatoes](https://www.rottentomatoes.com/) links are never uploaded (STORE-3).
 - A synchronization never replaces something newer. Only the two "Replace" actions can, and only after the user approves the warning.
 - Times are compared so that a wrong clock on one Mac does no harm: whether Drive changed is decided by Google's version of the file, never by a Mac's clock.
 - Without changes, start costs one small request and exit none. The catalogue is read or sent only when it differs. The usual exit with changes to my data takes at most 3 seconds on the owner's connection, measured in the trial.
@@ -278,7 +278,7 @@ importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only t
 | Upload breaks after the catalogue | `my-data.json` in Drive is unchanged, everything still waits, and the next upload succeeds |
 | Two Macs, each with changes to different titles | After both have synchronized, both have all changes, also when both changed since the last time |
 | Damaged or newer file in Drive | Upload stops with a clear text. Local data and the file are unchanged |
-| Restore on an empty Mac | Entries, preferences and titles are there. The Streaming Availability count stays at 0, and the scores are downloaded |
+| Restore on an empty Mac | Entries, preferences and titles are there. The [Streaming Availability](https://developers.movieofthenight.com/) count stays at 0, and the scores are downloaded |
 | Restore with a catalogue older than 31 days | The titles are visible, and the next refresh says that it needs a full download |
 | Restore breaks, or the app ends in the middle | Setup starts again at the same step, without half a catalogue |
 | Merge brings another country | The local list stays until the user confirms. A catalogue for that country in Drive is used instead of a download |
@@ -350,7 +350,7 @@ importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only t
 - [ ] **Step 2:** Tests run on pull requests and in the release check, no longer a second time on `main`.
 - [ ] **Step 3:** All acceptance tests on the owner's Mac, in a temporary clone.
 - [ ] **Step 4: Trial on the owner's Mac with the real Google Drive.** Copy the data folder to a safe place first. The owner creates the Google project with the guide and signs in. Synchronize, and check the files in Drive. Measure start and exit, with and without changes.
-- [ ] **Step 5: Trial of a "new Mac".** A second, empty data folder on the same Mac restores from Drive. Expected: 11,075 titles or the number after the latest refresh, the same lists, no catalogue request, and about 62 MDBList requests. Then both run at once, to see the takeover. Record sizes and times in section 12 of the design.
+- [ ] **Step 5: Trial of a "new Mac".** A second, empty data folder on the same Mac restores from Drive. Expected: 11,075 titles or the number after the latest refresh, the same lists, no catalogue request, and about 62 [MDBList](https://mdblist.com/) requests. Then both run at once, to see the takeover. Record sizes and times in section 12 of the design.
 - [ ] **Step 6:** Fresh review of the whole branch, one pass of fixes, and all checks on GitHub.
 - [ ] **Step 7:** Set version 0.4.0. Ask the owner about merging. The merge publishes the release when all checks are green.
 

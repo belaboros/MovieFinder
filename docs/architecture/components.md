@@ -13,8 +13,8 @@ Each module is a folder in `src/`. [`quality/modules.json`](../../quality/module
 | Module | Runs in | Responsibility |
 |---|---|---|
 | `domain` | Both | Types, pure rules, and the interfaces of the services below. It reads and writes nothing itself |
-| `catalogue` | Main process | Reads the Apple TV titles from Streaming Availability |
-| `scores` | Main process | Reads scores and keywords from MDBList |
+| `catalogue` | Main process | Reads the [Apple TV](https://tv.apple.com/) titles from [Streaming Availability](https://developers.movieofthenight.com/) |
+| `scores` | Main process | Reads scores and keywords from [MDBList](https://mdblist.com/) |
 | `posters` | Main process | Downloads the posters when they come into view, and keeps up to 300 MB of them |
 | `store` | Main process | Keeps the movie data, the user's lists and ratings, and the preferences in a local SQLite database, with a second copy of what cannot be downloaded again |
 | `secrets` | Main process | Keeps the service keys and the sign-in to Google in the macOS Keychain |

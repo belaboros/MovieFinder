@@ -2,7 +2,7 @@
 
 MovieFinder is a desktop application for the Mac. It helps the user find the next movie or series to watch.
 
-**Status:** version 0.4.0 downloads the real catalogue, shows it with posters and filters, and keeps the user's lists, ratings and preferences on this Mac and in Google Drive. The [MVP design](../superpowers/specs/2026-12-29-moviefinder-mvp-design.md) describes the whole product.
+**Status:** version 0.4.0 downloads the real catalogue, shows it with posters and filters, and keeps the user's lists, ratings and preferences on this Mac and in [Google Drive](https://workspace.google.com/products/drive/). The [MVP design](../superpowers/specs/2026-12-29-moviefinder-mvp-design.md) describes the whole product.
 
 ## The main ideas
 
@@ -22,8 +22,8 @@ MovieFinder is a desktop application for the Mac. It helps the user find the nex
 | Claude | Tests the application by direct calls, in test builds only | Now |
 | MovieFinder | The Electron application | Now |
 | macOS Keychain | Keeps the keys of the data services and the sign-in to Google | Now |
-| Streaming Availability | Says which titles Apple TV offers in the user's country, and supplies the posters | Now |
-| MDBList | Supplies the five scores, and the keywords for the styles | Now |
+| [Streaming Availability](https://developers.movieofthenight.com/) | Says which titles [Apple TV](https://tv.apple.com/) offers in the user's country, and supplies the posters | Now |
+| [MDBList](https://mdblist.com/) | Supplies the five scores, and the keywords for the styles | Now |
 | Google Drive | Keeps a lasting copy of the user's own data and of the movie list, in the user's own account | Now |
 
 ## The other pages

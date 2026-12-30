@@ -202,9 +202,9 @@ test('refuses two commands with the same name', () => {
 
 - [ ] **Step 1:** `ci.yml` runs on pull requests and on `main`, with read-only permissions and actions pinned to full commit ids. Job `checks` on Ubuntu: typecheck, lint, unit tests, `quality`, `npm audit --audit-level=high`. Job `acceptance` on `macos-latest`: test build and acceptance tests. On failure it uploads the Playwright report.
 - [ ] **Step 2:** `codeql.yml` scans JavaScript/TypeScript and workflow files on pull requests, on `main` and weekly. `dependabot.yml` checks npm and GitHub Actions weekly, with minor and patch updates grouped.
-- [ ] **Step 3:** Push and open the pull request. Expected: `checks`, `acceptance` and CodeQL pass. The `acceptance` job is the ADR trial on a GitHub Mac.
+- [ ] **Step 3:** Push and open the pull request. Expected: `checks`, `acceptance` and [CodeQL](https://codeql.github.com/) pass. The `acceptance` job is the ADR trial on a GitHub Mac.
 - [ ] **Step 4: Prove that the gate rejects.** On a temporary branch, add a function with a cyclomatic complexity of 11 and open a draft pull request. Expected: `checks` fails and names the function. Close it and delete the branch.
-- [ ] **Step 5:** Turn on secret scanning with push protection, Dependabot alerts, and a rule for `main` that requires `checks`, `acceptance` and CodeQL. If Claude's access does not allow this, give the owner the exact settings page and values.
+- [ ] **Step 5:** Turn on secret scanning with push protection, [Dependabot](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/dependabot-quickstart) alerts, and a rule for `main` that requires `checks`, `acceptance` and CodeQL. If Claude's access does not allow this, give the owner the exact settings page and values.
 
 ### Task 7: Architecture documentation
 

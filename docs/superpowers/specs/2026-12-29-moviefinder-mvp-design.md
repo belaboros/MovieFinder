@@ -8,14 +8,14 @@ IDs such as DATA-6 and P-17 refer to the requirements. Approving this design als
 
 ## 1. Intent
 
-The user wants to find the next movie or series to watch without searching through each service. MovieFinder keeps the Apple TV catalogue for the user's country, five scores per title and the user's own lists on the Mac, so that filtering feels instant. Google Drive keeps a lasting copy.
+The user wants to find the next movie or series to watch without searching through each service. MovieFinder keeps the [Apple TV](https://tv.apple.com/) catalogue for the user's country, five scores per title and the user's own lists on the Mac, so that filtering feels instant. [Google Drive](https://workspace.google.com/products/drive/) keeps a lasting copy.
 
 **Goals**
 
 - Everything in the MVP scope of the requirements works on one Mac, with the behaviour of the prototype.
 - Claude can test, check and release the application without manual steps.
 
-**Not in the MVP:** other streaming services, Windows, Apple signing, automatic updates, Trakt and Letterboxd scores, prices, and Apple TV Channels (separate paid subscriptions inside Apple TV).
+**Not in the MVP:** other streaming services, Windows, Apple signing, automatic updates, [Trakt](https://app.trakt.tv/) and [Letterboxd](https://letterboxd.com/) scores, prices, and Apple TV Channels (separate paid subscriptions inside Apple TV).
 
 **What would make it a failure**
 
@@ -66,8 +66,8 @@ One long-lived branch for the whole MVP would delay feedback. The work is instea
 | Module | One responsibility | May depend on |
 |---|---|---|
 | `domain` | Title types, filtering, sorting, combined score, preference matching, list and merge rules, and the interfaces of the services below. No input or output | nothing |
-| `catalogue` | Talks to the Streaming Availability API and turns its answers into titles | `domain` |
-| `scores` | Talks to MDBList and turns its answers into scores and styles | `domain` |
+| `catalogue` | Talks to the [Streaming Availability API](https://developers.movieofthenight.com/) and turns its answers into titles | `domain` |
+| `scores` | Talks to [MDBList](https://mdblist.com/) and turns its answers into scores and styles | `domain` |
 | `store` | Reads and writes the local SQLite database | `domain` |
 | `drive` | Google sign-in, files in Drive and the in-use marker | `domain` |
 | `backup` | Synchronizes, merges and replaces the copies. Added with slice 4 | `domain` |
@@ -89,7 +89,7 @@ The database lives in the application's own folder under `~/Library/Application 
 
 | Data | Content |
 |---|---|
-| Titles | Source id, IMDb and TMDB ids, movie or series, name, year, overview, genres, poster addresses, included or rent/buy, still available or not, first seen |
+| Titles | Source id, [IMDb](https://www.imdb.com/) and [TMDB](https://www.themoviedb.org/) ids, movie or series, name, year, overview, genres, poster addresses, included or rent/buy, still available or not, first seen |
 | Scores | One row per title and source, 0–100, with the time it was fetched |
 | Styles | Styles per title, worked out from MDBList keywords |
 | My entries | Per title: watched, rating 1–5, on watchlist, on blacklist, time of last change |
@@ -151,7 +151,7 @@ The prototype used drawn pictures. The real app shows the source's posters, down
 | Combined score | Average of the selected scores that exist, rounded, 0–100 (P-7). Titles without a score come last in both directions |
 | Matching preferences | At least one chosen genre or style, and the score minimums joined by AND or OR. A missing score is skipped (P-6) |
 | Starting scores | All five on, as in the prototype. No genre or style is chosen at the start |
-| Starting minimums | IMDb 7.0, Tomatometer 75%, Popcornmeter 70%, TMDB 7.0, Metacritic 60, as in the prototype |
+| Starting minimums | IMDb 7.0, Tomatometer 75%, Popcornmeter 70%, TMDB 7.0, [Metacritic](https://www.metacritic.com/) 60, as in the prototype |
 | Filters | Within genres or within styles, any match counts. Genre and style filters both apply when both are set |
 | Year | Both a filter (from–to) and a sort order. The range follows the data |
 | Rent or buy | Shown by default and marked. "Hide rent or buy" hides them (P-24) |
@@ -229,7 +229,7 @@ The log stays on the Mac and never contains keys.
 - Keys are stored in the macOS Keychain as `MovieFinder-StreamingAvailability`, `MovieFinder-MDBList` and `MovieFinder-GoogleDrive` (P-25). The app uses the Mac's `security` tool and passes keys through its input, never on the command line.
 - Trade-off: other programs running as the same user can also read these items through that tool. Electron's own storage is stricter, but ties access to the app's signature, which an unsigned app does not keep between versions.
 - The window has no access to Node, files or saved keys. Every message from it, and all outside data, is checked.
-- The window loads only packaged content. Links open in the normal browser, and only to IMDb, Rotten Tomatoes, MDBList and the services' key pages.
+- The window loads only packaged content. Links open in the normal browser, and only to IMDb, [Rotten Tomatoes](https://www.rottentomatoes.com/), MDBList and the services' key pages.
 - Google sign-in uses the system browser with PKCE and a temporary address on the same Mac.
 - Release builds switch off Electron's debugging and Node options and leave out the test server.
 
@@ -262,7 +262,7 @@ Automated tests use **invented data in the same format as the services**. The re
 
 **Releases.** A version tag builds, checks and publishes a `.dmg` and a `.zip` for Apple silicon, which is what the owner's Mac uses. The app gets a local "ad hoc" signature, without an Apple account. The release notes explain how to open it the first time (P-36, P-38).
 
-**Security checks.** GitHub code scanning, secret scanning and Dependabot run from the first slice (P-33). Claude's automatic fixes come in the last slice (P-34, P-35) and need a Claude token that the owner stores as a GitHub secret.
+**Security checks.** GitHub code scanning, secret scanning and [Dependabot](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/dependabot-quickstart) run from the first slice (P-33). Claude's automatic fixes come in the last slice (P-34, P-35) and need a Claude token that the owner stores as a GitHub secret.
 
 ## 12. Checks against the real services
 

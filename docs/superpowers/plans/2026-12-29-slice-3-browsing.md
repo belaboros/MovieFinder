@@ -15,7 +15,7 @@
 | Included | Comes in slice 4 |
 |---|---|
 | Browse posters, with search, sorting and all filters of the prototype | Google sign-in, upload and restore |
-| Details with description, scores and links to IMDb and Rotten Tomatoes | The questions at start (refresh) and at exit (upload) |
+| Details with description, scores and links to [IMDb](https://www.imdb.com/) and [Rotten Tomatoes](https://www.rottentomatoes.com/) | The questions at start (refresh) and at exit (upload) |
 | Watchlist, watched, ratings 1 to 5 and blacklist, each with "Undo" | Protection against use on two computers |
 | Preferences for genres, styles and scores, and "Match my preferences" | |
 | Changing the home country | |
@@ -47,7 +47,7 @@ Approving the plan accepts these additions to the design and the prototype.
 ## Review Focus
 
 1. **Version 0.3.0 opens the database of 0.2.0.** The 11,075 titles stay, and nothing is downloaded. If the change of the tables fails halfway, the old file still opens. Test in Task 2.
-2. **A title on the watchlist leaves Apple TV,** or the country changes. The entry stays, with "No longer on Apple TV". If the title comes back, it has its marks again. Tests in Tasks 2 and 7.
+2. **A title on the watchlist leaves [Apple TV](https://tv.apple.com/),** or the country changes. The entry stays, with "No longer on Apple TV". If the title comes back, it has its marks again. Tests in Tasks 2 and 7.
 3. **"Undo" after several quick changes.** It takes back only the last change to that one title, and leaves other titles alone. Test in Task 6.
 4. **The database is damaged.** Lists, ratings and preferences come back from the second copy. A damaged second copy does not stop the app, and is not overwritten. Tests in Task 2.
 5. **Scrolling quickly through 11,000 titles.** Posters that have left the view are not downloaded, and old ones are removed from the disk in time. Tests in Tasks 4 and 5.

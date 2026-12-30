@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The user connects the two data services, chooses a country, downloads the real Apple TV catalogue with its scores, and sees it as a plain list that can be refreshed.
+**Goal:** The user connects the two data services, chooses a country, downloads the real [Apple TV](https://tv.apple.com/) catalogue with its scores, and sees it as a plain list that can be refreshed.
 
 **Architecture:** `sync` runs the download and the refresh. It knows only the interfaces in `domain/services.ts`, which `catalogue`, `scores`, `store` and `secrets` implement and `main` connects. New titles collect in a staging table and become visible in one step. The main process pushes progress to the window, which draws only the visible rows.
 
@@ -27,8 +27,8 @@ The question at start whether to refresh (DATA-7) comes with the other start and
 - Module dependencies follow section 3 of the design: `catalogue`, `scores`, `store`, `secrets` and `sync` use only `domain`. `commands` uses `domain` and `sync`.
 - Tests never call the real services and never touch the real Keychain. Test data is invented.
 - Keys never appear in a log, an error message, a command line, or an answer to the window or the test server.
-- Limits: 1,000 catalogue requests per month, 1,000 MDBList requests per day, at most 200 titles per MDBList request.
-- Scores, styles and Rotten Tomatoes links are deleted 7 days after they were fetched.
+- Limits: 1,000 catalogue requests per month, 1,000 [MDBList](https://mdblist.com/) requests per day, at most 200 titles per MDBList request.
+- Scores, styles and [Rotten Tomatoes](https://www.rottentomatoes.com/) links are deleted 7 days after they were fetched.
 - "Data via MDBList", with a link, is visible wherever scores are visible.
 - At most three retries with growing pauses. If more than 5% of the titles in a download or refresh cannot be read, it stops and the old data stays.
 - A refresh looks back at most 31 days.
@@ -158,7 +158,7 @@ interface Store {
 **Interfaces:**
 - Consumes: `Catalogue`, `requestJson`
 - Produces: `createCatalogue(options: { key(): Promise<string>; onRequest(): void; fetch; wait; baseUrl?: string }): Catalogue`. The default address is `https://api.movieofthenight.com/v4`
-- Produces: `startStandIn(options?: { titles?: number }): Promise<{ catalogueUrl; scoresUrl; requests: { path: string; query: Record<string, string> }[]; fail(rule: { path: string; status: number; times: number; after?: number }): void; change(edit): void; close() }>`. It checks the keys, 20 titles or 25 changes per page, and has invented titles that include one with a missing name, one without a TMDB id, one with only `addon`, and one both included and for sale
+- Produces: `startStandIn(options?: { titles?: number }): Promise<{ catalogueUrl; scoresUrl; requests: { path: string; query: Record<string, string> }[]; fail(rule: { path: string; status: number; times: number; after?: number }): void; change(edit): void; close() }>`. It checks the keys, 20 titles or 25 changes per page, and has invented titles that include one with a missing name, one without a [TMDB](https://www.themoviedb.org/) id, one with only `addon`, and one both included and for sale
 
 - [ ] **Step 1: Write the failing contract tests**
 
@@ -326,7 +326,7 @@ interface Store {
 **Files:** Modify `docs/architecture/*` with its diagrams, `docs/first-start.md`, `README.md`, `.github/dependabot.yml`, `package.json`, and the design's section 12
 
 - [ ] **Step 1:** Update every architecture page and redraw the component, context and runtime diagrams with Diagram Design. Add how to get both keys to `docs/first-start.md`.
-- [ ] **Step 2:** Let Dependabot leave `@types/node` at major version 24, which matches the Node version inside Electron.
+- [ ] **Step 2:** Let [Dependabot](https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/dependabot-quickstart) leave `@types/node` at major version 24, which matches the Node version inside Electron.
 - [ ] **Step 3: Real trial on the owner's Mac.** Build the release version there and let the owner do the setup in the window, or do it for them if they prefer. This uses about 600 of the 1,000 free catalogue requests of the month, so it happens **once**, in the app's normal data folder, and the owner keeps the result. Look at the log only, not at the keys.
 - [ ] **Step 4:** Record in the design's section 12: number of titles, requests and minutes; the share of titles per score; how long poster addresses stay valid; the share of titles with at least one style, before and after improving the keyword lists from the saved counts. **Below half, the owner decides about the style filter before slice 3.**
 - [ ] **Step 5:** Do a refresh at least a day later and record the number of changes. This does not hold up the release.
