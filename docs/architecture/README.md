@@ -2,7 +2,7 @@
 
 MovieFinder is a desktop application for the Mac. It helps one user find the next movie or series to watch.
 
-**Status:** version 0.3.0 downloads the real catalogue, shows it with posters and filters, and keeps the user's lists, ratings and preferences on this Mac. The parts marked "planned" are designed but not built. The [MVP design](../superpowers/specs/2026-12-29-moviefinder-mvp-design.md) describes them.
+**Status:** version 0.4.0 downloads the real catalogue, shows it with posters and filters, and keeps the user's lists, ratings and preferences on this Mac and in Google Drive. The [MVP design](../superpowers/specs/2026-12-29-moviefinder-mvp-design.md) describes the whole product.
 
 ## The main ideas
 
@@ -21,17 +21,17 @@ MovieFinder is a desktop application for the Mac. It helps one user find the nex
 | Bela | The only user | Now |
 | Claude | Tests the application by direct calls, in test builds only | Now |
 | MovieFinder | The Electron application | Now |
-| macOS Keychain | Keeps the keys of the data services | Now |
+| macOS Keychain | Keeps the keys of the data services and the sign-in to Google | Now |
 | Streaming Availability | Says which titles Apple TV offers in the user's country, and supplies the posters | Now |
 | MDBList | Supplies the five scores, and the keywords for the styles | Now |
-| Google Drive | Will keep a lasting copy of the user's own data | Planned, slice 4 |
+| Google Drive | Keeps a lasting copy of the user's own data and of the movie list, in the user's own account | Now |
 
 ## The other pages
 
 | Page | Question it answers |
 |---|---|
 | [Components](components.md) | Which modules are there, and who may use whom? |
-| [Runtime](runtime.md) | What happens at a click, a change to my lists, a download and a refresh? |
+| [Runtime](runtime.md) | What happens at a click, a change to my lists, a download, a refresh, the start and the exit? |
 | [Decisions](decisions.md) | Why these languages, libraries and services? |
 | [Quality](quality.md) | How does the code stay easy to change? |
 | [Metrics](metrics.md) | What are the numbers today? |

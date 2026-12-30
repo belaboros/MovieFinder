@@ -71,13 +71,37 @@ It has two halves. The included titles and their scores come first and are shown
 | The new list is empty, or less than half of the old one for the same country | It is not published |
 | The database file is damaged | It is set aside, not deleted. The lists, ratings and preferences come back from the second copy, and the movie data is downloaded again |
 | A poster cannot be downloaded | The card shows the name. It is tried again after 10 minutes at the earliest |
+| Google Drive cannot be reached | The application works with the local data. It tries again every minute |
+| Google Drive is full, or the sign-in has ended | The side bar says so. The changes wait on the Mac |
+| A file in Drive is damaged, or made by a newer version | It is not overwritten, and the local data stays. The user can replace a damaged copy |
 | A download for another country stops | The old list stays. The user can continue, or keep the old country without a new request |
 
 A download loses its saved position only when it is finished, when it is older than 31 days, or when its result cannot be used. This matters because the free plan allows less than two full downloads a month.
 
 ## Start and exit
 
+![The start and the exit with Google Drive](diagrams/google-drive.svg)
+
+| Component | Role in this flow |
+|---|---|
+| Bela | Opens MovieFinder and browses at once. Ends it with Cmd+Q, the menu or by closing the window |
+| `ui` | Shows the local list, asks whether to refresh the movie data, and reads the lists again when `backup` has changed them. Shows the upload at the exit |
+| `main` | Starts everything. At the exit, its part `leaving` waits for the upload |
+| `backup` | Merges what is newer in Drive, uploads what is newer here, and remembers which version it has seen |
+| `drive` | Talks to Google, and compares the size and checksum of each upload |
+
+- Whether a file in Drive is new is decided by Google's version number. The clocks of two Macs can differ.
+- Merging works per title: the newest change wins. A removed mark is kept as an empty entry, so an old copy cannot bring it back. The preferences and the country each count as one entry.
+- Without anything to upload, the application ends at once. After 5 seconds of uploading it offers "Exit without uploading" and "Cancel". What was not uploaded waits for the next start. When another Mac has taken over in the meantime, the lists and preferences are still merged and uploaded, but not the movie list. If the window does not answer, the application ends without it after 10 to 15 seconds. Nothing is uploaded while the Mac shuts down.
+- A second start on the same Mac hands over to the first one, whose window comes to the front, and then ends.
 - At the start and then every hour, scores older than 7 days are removed, and an interrupted download continues.
 
-- A second start hands over to the first one, whose window comes to the front, and then ends.
-- Closing the window ends the application, the same as Cmd+Q.
+## Two Macs
+
+While MovieFinder is open, it renews a marker in Drive every minute. Another Mac that finds a marker younger than 5 minutes shows "MovieFinder is open on" with the name, and changes nothing until the user chooses "Use it here". The first Mac notices this within a minute and stops. Changes that it has not uploaded stay there, and are merged later.
+
+A new Mac gets the lists, the preferences and the movie list from Drive, and downloads only the scores. If the user has chosen another country on another Mac, MovieFinder asks before it downloads that list, because this takes about 600 of the 1,000 free requests.
+
+## Replacing a copy
+
+The user can also make one side equal to the other. `backup` first compares them and says what would be lost. If something more has become newer in the meantime, it asks again. Before the data on the Mac is replaced, the old data is saved next to it in a file `my-data-before-<time>.json`.

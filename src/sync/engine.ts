@@ -1,5 +1,5 @@
 import { describeProblem, ServiceError, type Reason } from '../domain/request.ts';
-import { LARGEST_BATCH, type Catalogue, type Page, type ScoreService, type Store, type Sync, type SyncState } from '../domain/services.ts';
+import { LARGEST_BATCH, NO_JOB, type Catalogue, type Page, type ScoreService, type Store, type Sync, type SyncState } from '../domain/services.ts';
 import type { SyncStatus } from '../domain/sync-status.ts';
 import type { Kind, Title } from '../domain/title.ts';
 import { changesFrom, isTooOld, looksWrong, planFor, tooManySkipped, type Phase } from './plan.ts';
@@ -19,8 +19,6 @@ type ReadingPhase = Phase & { do: 'titles' | 'changes' };
 
 /** After these problems, a download may go on by itself. The others need the user, or cost requests without a result. */
 const PASSES_BY_ITSELF: Reason[] = ['offline', 'busy', 'limit'];
-const NO_JOB: Partial<SyncState> = { job: null, step: null, phase: 0, cursor: null };
-
 export function createSync({ catalogue, scores, store, now, onStatus, log }: Options): Sync {
   let running: Promise<void> | null = null;
   let stopping = false;
@@ -156,8 +154,15 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     return true;
   }
 
+  function end(): boolean {
+    store.saveState(NO_JOB);
+    listVersion++;
+    return true;
+  }
+
   function runPart(phase: Phase): Promise<boolean> | boolean {
     if (phase.do === 'publish') return publish(phase);
+    if (phase.do === 'end') return end();
     return phase.do === 'scores' ? readScores(phase) : readTitles(phase);
   }
 
@@ -223,7 +228,7 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
   }
 
   function begin(change: Partial<SyncState>): void {
-    log(`Starting a ${change.job} for ${change.country}`);
+    log(`Starting: ${change.job} for ${change.country ?? store.state().country}`);
     store.startJob({
       step: null,
       phase: 0,
@@ -241,8 +246,8 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
   }
 
   function goOn(change: Partial<SyncState> = {}): void {
-    const { country, phase, pages } = store.state();
-    log(`Continuing the download for ${country} at phase ${phase}, after ${pages} pages`);
+    const { country, job, phase, pages } = store.state();
+    log(`Continuing the ${job} for ${country} at phase ${phase}, after ${pages} pages`);
     store.saveState({ stopped: null, ...change });
     run();
   }
@@ -268,6 +273,11 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     begin({ country, job: 'download', replace: hasList, incomplete: store.state().incomplete || !hasList });
   }
 
+  function renewScores(): void {
+    const { listCountry, job, newTitles } = store.state();
+    if (!running && listCountry && (!job || job === 'scores')) begin({ job: 'scores', newTitles });
+  }
+
   function mayGoOn({ stopped }: SyncState): boolean {
     if (!stopped || stopped.service === 'scores') return true;
     if (stopped.reason !== 'limit') return PASSES_BY_ITSELF.includes(stopped.reason);
@@ -287,10 +297,19 @@ export function createSync({ catalogue, scores, store, now, onStatus, log }: Opt
     },
     resume() {
       const state = store.state();
+      if (!running && state.job === 'scores') return goOn();
       if (running || state.job !== 'download' || !state.country || !mayGoOn(state)) return;
       if (canContinue(state)) goOn();
       else start(state.country);
     },
+    adopt(copy) {
+      if (running) return false;
+      store.importCatalogue(copy);
+      listVersion++;
+      renewScores();
+      return true;
+    },
+    renewScores,
     tidyUp() {
       if (store.removeExpiredScores() === 0) return;
       listVersion++;

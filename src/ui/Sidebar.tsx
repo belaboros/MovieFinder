@@ -1,5 +1,6 @@
 import type { SyncStatus } from '../domain/sync-status.ts';
 import { VIEWS, type ViewId } from '../domain/views.ts';
+import { CloudPanel } from './cloud/CloudPanel.tsx';
 import { RefreshPanel } from './RefreshPanel.tsx';
 import { count } from './texts.ts';
 
@@ -53,6 +54,7 @@ export function Sidebar({ current, version, status, sizes, onOpen }: Props) {
           );
         })}
       </nav>
+      <CloudPanel onOpenServices={() => onOpen('preferences')} />
       <RefreshPanel status={status} onOpenKeys={() => onOpen('preferences')} />
       <p className="version">{version && `Version ${version}`}</p>
     </aside>

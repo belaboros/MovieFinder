@@ -6,6 +6,7 @@ const PAGES = {
   mdblist: 'https://mdblist.com/',
   'mdblist-key': 'https://mdblist.com/preferences/',
   'streaming-availability-key': 'https://www.movieofthenight.com/about/api',
+  'google-drive-guide': 'https://github.com/belaboros/MovieFinder/blob/main/docs/google-drive.md',
 };
 type PageName = keyof typeof PAGES;
 

@@ -1,14 +1,16 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { app, ipcMain, shell, type BrowserWindow } from 'electron';
-import { CHANNEL, type ViewState } from '../bridge/contract.ts';
+import { app, ipcMain, powerMonitor, shell, type BrowserWindow } from 'electron';
+import { CHANNEL, type LeavingAnswer, type ViewState } from '../bridge/contract.ts';
 import { parseViewState } from '../bridge/view-state.ts';
 import { FIRST_ORDER, NO_FILTERS } from '../domain/browse.ts';
 import { appInfoCommand } from '../commands/app-info.ts';
 import { createRegistry, type Registry } from '../commands/registry.ts';
+import type { Backup } from '../domain/cloud.ts';
 import type { Posters } from '../posters/posters.ts';
 import { connect, type Addresses } from './connect.ts';
+import { createLeaving, type Leaving } from './leaving.ts';
 import { setMenu } from './menu.ts';
 import { runSmokeTest, SMOKE_OPTION } from './smoke.ts';
 import { bringToFront, openWindow, registerPages, servePages } from './window.ts';
@@ -20,16 +22,19 @@ const firstScreen = new Promise<void>((done) => (screenIsDrawn = done));
 const isSmokeTest = process.argv.includes(SMOKE_OPTION);
 
 const NOWHERE = 'http://127.0.0.1:9';
+const googleAt = (origin: string) => ({ signIn: `${origin}/sign-in`, accounts: origin, api: origin });
 
 /** Tests and the start check must never reach the real services or the user's Keychain. */
 function addresses(): Addresses {
-  const safe = { catalogueUrl: NOWHERE, scoresUrl: NOWHERE, securityTool: '/nowhere/security', posterOrigin: NOWHERE };
+  const safe = { catalogueUrl: NOWHERE, scoresUrl: NOWHERE, securityTool: '/nowhere/security', posterOrigin: NOWHERE, google: googleAt(NOWHERE) };
   if (__TEST_BUILD__) {
     return {
       catalogueUrl: process.env.MOVIEFINDER_CATALOGUE_URL ?? safe.catalogueUrl,
       scoresUrl: process.env.MOVIEFINDER_SCORES_URL ?? safe.scoresUrl,
       securityTool: process.env.MOVIEFINDER_SECURITY_TOOL ?? safe.securityTool,
       posterOrigin: process.env.MOVIEFINDER_POSTER_ORIGIN ?? safe.posterOrigin,
+      google: googleAt(process.env.MOVIEFINDER_GOOGLE_URL ?? NOWHERE),
+      renewMarkerEvery: Number(process.env.MOVIEFINDER_RENEW_MARKER_EVERY) || undefined,
     };
   }
   return isSmokeTest ? safe : {};
@@ -37,11 +42,45 @@ function addresses(): Addresses {
 
 const HOUR = 60 * 60 * 1000;
 
+function send(channel: string, message: unknown): void {
+  if (window && !window.isDestroyed()) window.webContents.send(channel, message);
+}
+
+/** Asks the app to stay until everything is in Google Drive. */
+function guardExit(backup: Backup): void {
+  const leaving: Leaving = createLeaving({
+    needsUpload() {
+      const { connection, usedBy, waiting } = backup.status();
+      return connection !== 'none' && (waiting.myData || (waiting.movieData && usedBy === null));
+    },
+    upload: () => backup.finish(),
+    error: () => backup.status().error,
+    tell: (state) => send(CHANNEL.leaving, state),
+    async sayGoodbye() {
+      window?.hide();
+      await backup.leave();
+    },
+    quit: () => app.quit(),
+  });
+  ipcMain.on(CHANNEL.leavingAnswer, (_event, answer: LeavingAnswer) => leaving.answer(answer));
+  app.on('before-quit', (event) => {
+    if (!leaving.request()) event.preventDefault();
+  });
+  // Without this, closing the window would leave nothing to ask with.
+  app.on('browser-window-created', (_event, created) =>
+    created.on('close', (event) => {
+      if (!leaving.request()) event.preventDefault();
+    }),
+  );
+  powerMonitor.on('shutdown', () => leaving.force());
+}
+
 function connectBridge(): { registry: Registry; posters: Posters } {
-  const { commands, sync, posters, close } = connect({
+  const { commands, sync, backup, posters, close } = connect({
     folder: app.getPath('userData'),
     addresses: addresses(),
-    onStatus: (status) => window?.webContents.send(CHANNEL.syncStatus, status),
+    onStatus: (status) => send(CHANNEL.syncStatus, status),
+    onCloudStatus: (status) => send(CHANNEL.cloudStatus, status),
     openInBrowser: (address) => shell.openExternal(address),
   });
   sync.tidyUp();
@@ -50,6 +89,8 @@ function connectBridge(): { registry: Registry; posters: Posters } {
     sync.tidyUp();
     sync.resume();
   }, HOUR);
+  if (!isSmokeTest) guardExit(backup);
+  void backup.start();
   const registry = createRegistry([appInfoCommand({ name: app.name, version: app.getVersion() }), ...commands]);
   ipcMain.handle(CHANNEL.invoke, (_event, name: unknown, input: unknown) =>
     typeof name === 'string' ? registry.invoke(name, input) : { ok: false, error: 'The command name must be text' },

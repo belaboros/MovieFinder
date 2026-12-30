@@ -6,7 +6,8 @@ export type Phase =
   | { do: 'titles'; step: Step; offer: 'included' | 'store' }
   | { do: 'changes'; step: Step; type: 'new' | 'removed' }
   | { do: 'scores'; step: Step; of: ('staging' | 'titles')[] }
-  | { do: 'publish'; step: Step; mode: 'add' | 'replace'; markNew: boolean; last: boolean };
+  | { do: 'publish'; step: Step; mode: 'add' | 'replace'; markNew: boolean; last: boolean }
+  | { do: 'end'; step: Step };
 
 const readIncluded: Phase = { do: 'titles', step: 'included', offer: 'included' };
 const readStore: Phase = { do: 'titles', step: 'store', offer: 'store' };
@@ -39,8 +40,14 @@ const REFRESH: Phase[] = [
   { do: 'publish', step: 'changes', mode: 'add', markNew: true, last: true },
 ];
 
+const ONLY_SCORES: Phase[] = [
+  { do: 'scores', step: 'scores', of: ['titles'] },
+  { do: 'end', step: 'scores' },
+];
+
 export function planFor(state: SyncState): Phase[] {
   if (state.job === 'refresh') return REFRESH;
+  if (state.job === 'scores') return ONLY_SCORES;
   return state.replace ? DOWNLOAD_AGAIN : FIRST_DOWNLOAD;
 }
 
@@ -52,7 +59,9 @@ export const isTooOld = (time: string | null, now: Date) =>
 
 /** One day of overlap, so that nothing between two refreshes is missed. */
 export function changesFrom(lastRefresh: string, now: Date): Date {
-  return new Date(Math.max(Date.parse(lastRefresh) - DAY, now.getTime() - LOOKS_BACK + 60_000));
+  const longAgo = now.getTime() - LOOKS_BACK + 60_000;
+  const from = Date.parse(lastRefresh) - DAY;
+  return new Date(from > now.getTime() ? longAgo : Math.max(from, longAgo)); // A time in the future says nothing.
 }
 
 /** More than 5% unreadable titles means that the service changed its format. */

@@ -38,7 +38,7 @@ The data of 0.3.0 stays. Nothing is downloaded again.
 
 ## What Bela has to do once
 
-About ten minutes, with a guide in `docs/google-drive.md`: create a Google project in **Personal** mode, switch on the Drive API, create an ID of the type "Desktop app", and paste its ID and secret into MovieFinder. Then sign in to Google. The builder asks for this only when Task 7 needs it.
+About ten minutes, with a guide in `docs/google-drive.md`: create a Google project in **Personal** mode with the type "Desktop app", switch on the Drive API, and paste its ID and secret into MovieFinder. Then sign in to Google. The builder asks for this only when Task 7 needs it.
 
 ## Choices made in this plan
 
@@ -49,7 +49,7 @@ Approving the plan accepts these additions to the design and the prototype.
 | **A Google project in Personal mode** | Only the account that created it can sign in. Google then needs no review, shows no warning, and does [not end the sign-in after 7 days](https://support.google.com/cloud/answer/15549945) as it does for a project in testing |
 | **Access only to files that MovieFinder made** (`drive.file`) | MovieFinder cannot see anything else in Bela's Drive. Google counts this access as [not sensitive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) |
 | **Google Drive can be skipped in setup.** The row stays in Preferences | The app also works without it. The side bar then says that the data is only on this Mac |
-| **The country belongs to the preferences** when two copies are merged | Without its own time of change, an old copy could bring the old country back. A merge never starts a full download by itself: that costs about 600 of 1,000 requests, so MovieFinder asks first |
+| **The country gets its own time of change** when two copies are merged | Otherwise an old copy could bring the old country back, or a new Mac could replace the preferences just by choosing a country. A merge never starts a full download by itself: that costs about 600 of 1,000 requests, so MovieFinder asks first |
 | **Upload at exit without a question,** instead of asking each time (STORE-4) | Bela's journey UJ-2. The question at exit disappears, also when there is nothing to upload |
 | **Replacing keeps a way back.** Before the data on the Mac is replaced, it is set aside there. Google keeps earlier versions of its files for a time | A wrong click must not cost the lists |
 | **The catalogue is uploaded too,** without scores and styles (STORE-3) | Bela's goals name only personal data. But with the catalogue, a new Mac is ready without about 600 of the 1,000 monthly requests |
@@ -103,6 +103,15 @@ docs/google-drive.md           the guide for Bela
 
 ---
 
+### Differences found while building
+
+- There is no separate `restore`. Synchronizing on a new Mac does the same.
+- What still waits is found by comparing the data with what was sent last, not with a counter. A change made during an upload then waits by itself.
+- The warning before "Replace" covers titles and preferences. For the movie data the newest list always wins, because nothing in it is made by hand.
+- The start asks for the marker as well as the file versions, so it costs a few small requests instead of one.
+- A refresh that was interrupted by the exit does not go on by itself. The question at the next start offers it again.
+- After a busy or unreachable Google, the start is tried again every minute, so that the marker is not forgotten.
+
 ### Task 1: Rules for merging, in `domain`
 
 **Files:** Modify `src/domain/my-data.ts`, `src/store/second-copy.ts`. Create `src/domain/cloud.ts`, with tests
@@ -140,7 +149,7 @@ interface CloudStatus {
 | Newest change per title wins | In both directions, and the result is the same whichever copy comes first. With equal times and different marks, too |
 | A removed mark | An older copy cannot bring it back |
 | Preferences are one unit | The newest win completely. Never changed ones lose against changed ones |
-| The country goes with the preferences | An older copy does not change it |
+| The country has its own time | An older copy does not change it, and choosing a country does not make the preferences newer |
 | A time in the future | From a Mac with a wrong clock: more than a day ahead counts as now, so that it does not win for ever |
 | Damaged copy | Sound entries are read, and `isDamaged` is true. A newer version is refused with "made by a newer version of MovieFinder" |
 | Catalogue copy | Contains no scores, styles or Rotten Tomatoes links. A title that cannot be read is skipped and counted, with the 5% limit of the design |
@@ -326,7 +335,7 @@ importCatalogue(copy: CatalogueCopy): void     // all at once. Afterwards only t
 | `After a takeover` | The first Mac stops editing within a minute and a bit, says why, and offers "Use it here". Its own changes are merged, not lost |
 | `RUN-1: only once on one Mac` | Opening the app again shows the window that is open |
 | `P-13: offline` | The app opens at once and says that Drive could not be checked |
-| `Exit during a refresh` | My data is uploaded. The refresh continues at the next start |
+| `Exit during a refresh` | My data is uploaded. The next start offers the refresh again |
 
 - [ ] **Step 2:** Run the tests. Expected: FAIL.
 - [ ] **Step 3:** Implement. The two Macs in the tests are two data folders with one invented Google. Existing tests run without Google Drive, so the app still ends at once.

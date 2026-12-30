@@ -51,6 +51,6 @@ export function offerOf(types: string[]): Offer {
 
 export function cleanKey(text: string): string {
   const key = text.trim();
-  if (!/^[A-Za-z0-9._~+/=-]{8,256}$/.test(key)) throw new Error('This does not look like a key');
+  if (!/^[A-Za-z0-9._~+/=-]{8,2000}$/.test(key)) throw new Error('This does not look like a key');
   return key;
 }

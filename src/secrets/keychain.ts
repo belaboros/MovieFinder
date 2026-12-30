@@ -1,12 +1,13 @@
 import { execFile } from 'node:child_process';
 import { userInfo } from 'node:os';
-import type { ServiceId } from '../domain/request.ts';
+import type { ServiceName } from '../domain/request.ts';
 import type { Secrets } from '../domain/services.ts';
 import { cleanKey } from '../domain/title.ts';
 
-const NAMES: Record<ServiceId, string> = {
+const NAMES: Record<ServiceName, string> = {
   catalogue: 'MovieFinder-StreamingAvailability',
   scores: 'MovieFinder-MDBList',
+  drive: 'MovieFinder-GoogleDrive',
 };
 const NOT_FOUND = 44;
 
@@ -42,7 +43,7 @@ export function createKeychain({ tool = '/usr/bin/security', keychain }: Options
     });
   }
 
-  async function find(service: ServiceId, ...what: string[]): Promise<string | null> {
+  async function find(service: ServiceName, ...what: string[]): Promise<string | null> {
     const where = keychain ? [keychain] : [];
     const { code, output } = await run(['find-generic-password', '-s', NAMES[service], ...what, ...where]);
     if (code === NOT_FOUND) return null;
@@ -50,7 +51,7 @@ export function createKeychain({ tool = '/usr/bin/security', keychain }: Options
     return output;
   }
 
-  async function read(service: ServiceId): Promise<string | null> {
+  async function read(service: ServiceName): Promise<string | null> {
     return (await find(service, '-w'))?.trim() ?? null;
   }
 
@@ -63,6 +64,10 @@ export function createKeychain({ tool = '/usr/bin/security', keychain }: Options
       // With -i, the tool reads its command from the input, which other programs cannot see.
       await run(['-i'], `add-generic-password ${words.map(quote).join(' ')}\n`);
       if ((await read(service)) !== key) throw new Error('macOS did not allow MovieFinder to save the key');
+    },
+    async remove(service) {
+      const { code } = await run(['delete-generic-password', '-s', NAMES[service], ...(keychain ? [keychain] : [])]);
+      if (code !== 0 && code !== NOT_FOUND) throw new Error('macOS did not allow MovieFinder to remove the key');
     },
   };
 }

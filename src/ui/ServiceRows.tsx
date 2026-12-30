@@ -3,6 +3,7 @@ import { Button, Form, Input, Label, TextField } from 'react-aria-components';
 import { SERVICE_NAMES, type ServiceId } from '../domain/request.ts';
 import type { ServiceCheck } from '../domain/services.ts';
 import { call } from './call.ts';
+import { DriveRow } from './cloud/DriveRow.tsx';
 
 type Checks = Record<ServiceId, ServiceCheck>;
 const SERVICES: { id: ServiceId; use: string; page: string }[] = [
@@ -108,13 +109,7 @@ export function ServiceRows({ onReady }: { onReady?: (ready: boolean) => void })
 
   return (
     <div className="services">
-      <section className="service" aria-label="Google Drive">
-        <header>
-          <h2>Google Drive</h2>
-          <span className="badge">Comes later</span>
-        </header>
-        <p>Will keep a copy of your lists, ratings and preferences.</p>
-      </section>
+      <DriveRow />
       {SERVICES.map((service) => (
         <ServiceRow
           key={service.id}

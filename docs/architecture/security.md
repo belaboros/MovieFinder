@@ -11,14 +11,21 @@
 | A library or our own code has a known weakness | A release is published only when `npm audit` and CodeQL have no open finding on that commit. Dependabot proposes updates | [Release workflow](../releasing.md) |
 | A key ends up in the public repository | Keys stay in the macOS Keychain. Tests use invented keys and stand-in services | GitHub refuses a push with a known kind of key, and gitleaks checks all commits before a release |
 | A key is shown or logged | Errors never contain an address or a key. No answer to the window contains a key | Unit and acceptance tests |
+| Someone catches the sign-in to Google | The browser returns to an address on this Mac that is open only during the sign-in. A random value and a proof key (PKCE) make a stolen or foreign answer useless | Unit tests |
+| MovieFinder could read other files in Drive | The sign-in gives access only to files that MovieFinder made | Unit test |
+| The sign-in to Google is shown or logged | The client secret and the lasting token are one Keychain item. The short token stays in memory. No message, log line or answer to the window contains them | Unit and acceptance tests |
+| A damaged or foreign file in Drive | Each file is checked before use. A damaged one is not overwritten without the user's approval | Unit tests |
+| Two Macs change the data at the same time | A marker in Drive says which Mac uses MovieFinder, and the other one asks first. If both still changed something, the newest change of each title wins | Unit and acceptance tests |
 | Another program reads a key from the list of running programs | Keys go to the `security` tool through its input, not on its command line | Unit test |
 | A test uses the real services or keys | Test builds and the start check use an address that leads nowhere, unless a test gives another one. Release builds ignore such settings | Acceptance test |
 | A service sends harmful or odd data | Every title is checked. Links are kept only when they lead to the expected site | Unit tests |
 | A poster address leads somewhere else | Posters come only from the service's own picture server, over an encrypted connection, with at most 2 MB each and only as pictures. A redirect to another server is refused | Unit tests |
-| The window opens a harmful page | It can only name one of three known pages, or a title. The main process holds or builds the addresses, which lead only to the known sites | Unit test |
+| The window opens a harmful page | It can only name one of a few known pages, or a title. The main process holds or builds the addresses, which lead only to the known sites | Unit test |
 
 ## Known limits
 
+- The files in Drive are not encrypted by MovieFinder. The owner decided that Google's protection is enough for lists of titles.
+- Google offers no way to write a file only if nobody else changed it. If two Macs upload within the same second, one change may be missing in Drive until the other Mac synchronizes again. It is never lost on that Mac.
 - Other programs of the same user can also read the keys through the `security` tool. The design accepts this, because Electron's stricter storage needs a signed application.
 - MDBList takes its key only as part of the address. The connection is encrypted, and the address is never logged.
 - The application is not signed by Apple, so macOS warns at the first start. The owner decided to keep it this way, also for other users (DEV-12).

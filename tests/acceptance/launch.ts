@@ -78,6 +78,20 @@ interface LaunchOptions {
   env?: Record<string, string>;
   /** Starts without data, so that the setup appears. */
   fresh?: boolean;
+  /** Keeps the question at the start. Without it, the test answers "Not now". */
+  keepQuestion?: boolean;
+}
+
+/** The question whether to refresh. It comes right after the list, or not at all. */
+async function answerQuestion(window: Page): Promise<void> {
+  await window.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const question = window.getByRole('alertdialog').filter({ hasText: 'Refresh the movie data?' });
+  if (!(await question.isVisible())) return;
+  await question.getByRole('button').last().click();
+  // The list gets the keyboard back in the next frame. A key that is pressed in that same frame would not scroll.
+  await question.waitFor({ state: 'hidden' });
+  await window.waitForFunction(() => document.activeElement?.tagName === 'MAIN');
+  await untilAtRest(window);
 }
 
 /** Starts the test build with its own data folder. Run `npm run build:test` first. */
@@ -86,17 +100,14 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
   if (!opts.fresh && !opts.userData) fillStore(userData);
   const app = await _electron.launch({ args: [...extraArgs, APP_ROOT], env: appEnv(userData, opts.env) });
   const window = await app.firstWindow();
-  await window.getByRole('main').waitFor({ timeout: 10_000 });
+  await window.getByRole('main').waitFor({ timeout: 10_000, state: 'attached' });
+  if (!opts.keepQuestion) await answerQuestion(window);
   return { app, window, userData };
 }
 
-/**
- * Focuses the element and presses the key once the page rests. The focus itself scrolls the element into view, and
- * Chromium drops the scrolling of a key that is pressed before that has been drawn. No person is that fast.
- */
-export async function pressAtRest(target: Locator, key: string): Promise<void> {
-  await target.focus();
-  await target.evaluate(async () => {
+/** Until the page has not scrolled for five frames. */
+const untilAtRest = (window: Page) =>
+  window.evaluate(async () => {
     const main = document.querySelector('main');
     const frame = () => new Promise((done) => requestAnimationFrame(done));
     for (let still = 0, last = -1; still < 5; await frame()) {
@@ -104,5 +115,19 @@ export async function pressAtRest(target: Locator, key: string): Promise<void> {
       last = main?.scrollTop ?? last;
     }
   });
+
+/**
+ * Presses a key that scrolls, once the page rests. Chromium drops the scrolling of a key that is pressed before an earlier
+ * scrolling has been drawn. No person is that fast.
+ */
+export async function scrollWith(window: Page, key: string): Promise<void> {
+  await untilAtRest(window);
+  await window.keyboard.press(key);
+}
+
+/** The same, starting at an element. The focus itself also scrolls, to bring the element into view. */
+export async function pressAtRest(target: Locator, key: string): Promise<void> {
+  await target.focus();
+  await untilAtRest(target.page());
   await target.press(key);
 }

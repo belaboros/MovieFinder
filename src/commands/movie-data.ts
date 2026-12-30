@@ -30,6 +30,15 @@ export function movieDataCommands({ sync, store, posters }: Options): AnyCommand
       },
     },
     {
+      name: 'renew_scores',
+      description: 'Gets the scores and styles again, without a question to the catalogue',
+      input: nothing,
+      run: async () => {
+        sync.renewScores();
+        return sync.status();
+      },
+    },
+    {
       name: 'get_sync_status',
       description: 'Tells how far the download or refresh is, and how old the movie data is',
       input: nothing,

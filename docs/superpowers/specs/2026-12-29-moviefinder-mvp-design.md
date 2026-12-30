@@ -69,10 +69,11 @@ One long-lived branch for the whole MVP would delay feedback. The work is instea
 | `catalogue` | Talks to the Streaming Availability API and turns its answers into titles | `domain` |
 | `scores` | Talks to MDBList and turns its answers into scores and styles | `domain` |
 | `store` | Reads and writes the local SQLite database | `domain` |
-| `drive` | Google sign-in, upload, restore and the in-use marker | `domain` |
+| `drive` | Google sign-in, files in Drive and the in-use marker | `domain` |
+| `backup` | Synchronizes, merges and replaces the copies. Added with slice 4 | `domain` |
 | `secrets` | Reads and writes Keychain items | `domain` |
 | `sync` | Runs the first download and refreshes, with progress and resume | `domain` |
-| `commands` | One function per action on data. Checks every input | `domain`, `sync` |
+| `commands` | One function per action on data. Checks every input | `domain`, `sync`, `backup` |
 | `bridge` | The typed messages between the window and the main process | `domain` |
 | `ui` | The React screens and one function per action on the view, such as setting a filter | `domain`, `bridge` |
 | `test-server` | MCP server in test builds only. Calls `commands`, and passes view actions to `ui` through the bridge | `commands`, `bridge` |
@@ -93,10 +94,10 @@ The database lives in the application's own folder under `~/Library/Application 
 | Styles | Styles per title, worked out from MDBList keywords |
 | My entries | Per title: watched, rating 1–5, on watchlist, on blacklist, time of last change |
 | Preferences | Country, genres, styles, selected scores with minimums, AND or OR |
-| Sync state | Last refresh, saved position in a download, requests used this month, changes to my data not yet uploaded, movie data not yet uploaded |
+| Sync state | Last refresh, saved position in a download, requests used this month, which versions of the files in Drive this Mac has seen, and what it sent last |
 
 - Every change is saved at once (P-16).
-- *Added with slice 3:* entries and preferences also have a second copy, `my-data.json`, next to the database. It is written within a second of a change, and read when the database is damaged. Slice 4 uploads the same format.
+- *Added with slice 3:* entries and preferences also have a second copy, `my-data.json`, next to the database. It is written within a second of a change, and read when the database is damaged. The copy in Drive has the same format.
 - A title in "my entries" is never deleted. If it leaves Apple TV, it stays in the lists with the label "No longer on Apple TV" and disappears from Browse (P-3).
 - Removing a mark keeps an empty entry with its time, so that an older copy from Drive cannot bring the mark back.
 
@@ -167,7 +168,7 @@ The screens, texts and Charcoal theme with Roboto follow the prototype. The them
 
 | Row | What the user does |
 |---|---|
-| Google Drive | Enters the Google client ID and secret once, then signs in with the browser |
+| Google Drive, optional | Enters the Google client ID and secret once, then signs in with the browser |
 | Streaming Availability | Pastes the key, or sees "Found in Keychain" |
 | MDBList | Pastes the key, or sees "Found in Keychain" |
 
@@ -187,13 +188,13 @@ The app creates a visible folder `MovieFinder` (P-9) with three files:
 
 Scores and styles both come from MDBList, which allows only local caching for 7 days, so they are left out. After a restore they are downloaded again, in about 55 requests.
 
-**Restore on a new Mac.** Right after the Google sign-in in setup step 1, the app looks for these files. If it finds them, it restores my entries, preferences and catalogue, and goes straight to the download step. The user does not enter preferences again, so new default values can never replace the saved ones.
+**Restore on a new Mac.** Right after the Google sign-in in setup step 1, the app looks for these files. If it finds them, it restores my entries, preferences and catalogue, and the user continues in the library as soon as both service keys work. Only the scores are downloaded. The user does not enter preferences again, so new default values can never replace the saved ones.
 
 *The next three paragraphs changed on 30 December 2026, after Bela described three journeys.*
 
 **Start (UJ-1).** The window shows the local list at once. In the background, the app asks Drive whether its files changed since the last synchronization, reads only what did, and updates the window. It then uploads what an earlier exit could not. The same happens after a takeover and when the connection returns.
 
-**Merging.** Whether to synchronize is decided by comparing versions. What wins is decided per title: the newest change (P-12). Preferences, with the country, are one unit, and the newest wins. So nothing is lost when two computers both have changes. `my-data.json` is read again directly before it is written, and it is written last. The catalogue is written only when the local one was refreshed more recently or is for the country in the merged preferences. Only a confirmed upload clears "changes not uploaded".
+**Merging.** Whether to synchronize is decided by comparing versions. What wins is decided per title: the newest change (P-12). Preferences are one unit, the country is another, and the newest wins. So nothing is lost when two computers both have changes. `my-data.json` is read again directly before it is written, and it is written last. The catalogue is written only when the local one was refreshed more recently or is for the country in the merged preferences. Only a confirmed upload clears "changes not uploaded".
 
 **By hand (UJ-3).** "Synchronize now" does the same at any time. "Replace the copy in Drive" and "Replace the data on this Mac" make one side equal to the other. If that side has something newer, a warning says what, and Bela must approve. Data on the Mac is set aside before it is replaced.
 
@@ -297,6 +298,15 @@ This is a small throwaway script on Bela's Mac. It reads the keys from the Keych
 | Titles with a style | 24%. The fewest are "slow-burning", with 29. The word lists were widened afterwards, and the next refresh shows the effect. Below half, but Bela keeps the filter (section 5) |
 | Titles read more than once | 700 of the 11,775 titles that were read. Some are in both lists, but at least 364 have an unknown cause. In a check with 5 more requests, all 60 popular titles that were tried were in the list |
 
+**Google Drive, tried on 30 December 2026** with Bela's own Google project and a copy of the real data (11,075 titles, 11 entries):
+
+| Check | Result |
+|---|---|
+| First upload after the sign-in | 8 seconds: 6 for the movie list, 2 for my data |
+| A new Mac | Lists and titles came from Drive, with 1 catalogue request. The scores followed in 98 seconds, with 57 requests |
+| Upload at exit | The change had arrived 2.9 seconds after the exit began, and the app had ended after 4.0 seconds, with six requests. After two unnecessary ones were removed: 1.7 and 2.7 seconds |
+| Takeover | The first window noticed it within a minute, and later showed the rating that was given in the second one |
+
 ## 13. Slices
 
 | # | Slice | Bela can afterwards |
@@ -306,8 +316,6 @@ This is a small throwaway script on Bela's Mac. It reads the keys from the Keych
 | 3 | **Browsing and my data:** all screens, filters, lists, ratings, preferences | Use the app daily on one Mac |
 | 4 | **Google Drive:** sign-in, upload, restore, start and exit dialogs, second computer | Rely on the copy in Drive |
 | 5 | **Automatic security fixes** | Leave routine fixes to Claude |
-
-Until slice 4, setup shows the Google Drive row as "Comes later".
 
 ## 14. Left to the builder
 
