@@ -27,7 +27,7 @@ The check also refuses what it cannot see: files outside a module folder, other 
 
 ## Mistakes that are caught early
 
-These checks also run on every pull request. Each was added because a review, a failed test or the owner had to correct the same mistake before.
+These checks run before each commit and on every pull request. Most were added because a review, a failed test or the owner had to correct the same mistake before.
 
 | Check | Where | Prevents |
 |---|---|---|
@@ -38,6 +38,16 @@ These checks also run on every pull request. Each was added because a review, a 
 | The documentation does not name its author | `quality/documentation.ts` | Text that fits only one user |
 | The first mention of a service in a document is a link | `quality/services.json` | Names that readers cannot place |
 | Diagrams show the user as a stick man | `quality/documentation.ts` | People who look like software |
+
+## When the checks run
+
+| Moment | Checks |
+|---|---|
+| Before each commit | Type check, linter and quality checks, by the hook in `.githooks/`. `npm install` switches it on |
+| On every pull request | The same, the unit tests, a search for vulnerable libraries, CodeQL, and the acceptance tests |
+| Before every release | All of these again, and a search for secrets |
+
+The hook can be skipped, and it reads the files on the disk instead of the commit. So the checks on the pull request decide.
 
 ## Tests
 
