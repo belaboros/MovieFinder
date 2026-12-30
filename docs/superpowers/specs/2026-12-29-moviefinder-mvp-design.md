@@ -32,7 +32,7 @@ The user wants to find the next movie or series to watch without searching throu
 | **A. Sign in to Google in the app** (chosen by the owner on 29 December 2026) | Matches the prototype. The app knows when an upload has arrived. Works on any Mac after sign-in | The user creates a private Google project once |
 | B. Write into the folder of Google's Drive app | No Google project | Google's Drive app must be installed and running. The app cannot confirm that an upload arrived |
 
-Approach A uses Google's **Personal** mode, meant for apps with one user. Google says such apps [need no verification and are exempt from the 7-day sign-in limit](https://support.google.com/cloud/answer/15549945?hl=en). The app asks only for the `drive.file` permission, so it can see only the files it created.
+Approach A uses Google's **Personal** mode, meant for apps that only their creator uses. This fits, because each user creates their own Google project. Google says such apps [need no verification and are exempt from the 7-day sign-in limit](https://support.google.com/cloud/answer/15549945?hl=en). The app asks only for the `drive.file` permission, so it can see only the files it created.
 
 ### Where filtering happens
 
