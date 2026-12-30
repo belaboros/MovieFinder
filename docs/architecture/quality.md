@@ -47,4 +47,6 @@ These checks also run on every pull request. Each was added because a review, a 
 | Acceptance | Playwright, on a Mac | Each requirement, through the real window. These decide |
 | Release check | A script | The packaged application starts, and its protections are on |
 
+A pull request that changes only documentation (`docs/` and the `.md` files in the main folder) skips the acceptance tests. Every other pull request runs them, and so does every release.
+
 The name of each acceptance test starts with the requirement that it proves.
