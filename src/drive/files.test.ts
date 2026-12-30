@@ -55,6 +55,15 @@ test('finds a renamed and moved folder, and makes a new one when it is in the bi
   expect(names().slice(3)).toEqual(['MovieFinder', 'my-data.json']);
 });
 
+test('finds its way back after a file was deleted for good', async () => {
+  const files = await connectMac();
+  await files.note('in-use.json', { computer: 'one' });
+  await files.notes('in-use.json');
+  google.files.length = 0;
+  await expect(files.notes('in-use.json')).rejects.toThrow();
+  expect((await files.notes('in-use.json')).notes.computer).toBeUndefined();
+});
+
 test('two Macs that start at the same time end up with the same file', async () => {
   const [one, two] = [await connectMac(), await connectMac()];
   await Promise.all([one.write('my-data.json', Buffer.from('one')), two.write('my-data.json', Buffer.from('two'))]);

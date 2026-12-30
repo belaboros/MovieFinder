@@ -144,6 +144,16 @@ describe('synchronizing', () => {
     expect(count('PATCH /upload')).toBe(0);
   });
 
+  test('UJ-2: an exit with one change needs only four requests', async () => {
+    const mac = await usedMac();
+    mac.mark('1');
+    google.requests.length = 0;
+    await mac.backup.finish();
+    await mac.backup.leave();
+    const kinds = google.requests.map((line) => line.replace(/files\/.*/, 'files/…'));
+    expect(kinds).toEqual(['GET /drive/v3/files', 'PATCH /upload/drive/v3/files/…', 'GET /drive/v3/files/…', 'PATCH /drive/v3/files/…']);
+  });
+
   test('UJ-1: reads what is newer in Drive, and sends nothing back', async () => {
     const [one, two] = await twoMacs();
     one.mark('1');

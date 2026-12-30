@@ -9,6 +9,7 @@ interface DriveFile {
   headRevisionId?: string;
   md5Checksum?: string;
   size?: string;
+  trashed?: boolean;
 }
 
 interface Options extends Network {
@@ -18,7 +19,7 @@ interface Options extends Network {
 }
 
 const FOLDER = 'application/vnd.google-apps.folder';
-const FIELDS = 'id,appProperties,headRevisionId,md5Checksum,size';
+const FIELDS = 'id,appProperties,headRevisionId,md5Checksum,size,trashed';
 /** Google takes at most 5 MB in one step. */
 const ONE_STEP = 4 * 1024 * 1024;
 const LONG = 5 * 60 * 1000;
@@ -69,6 +70,18 @@ export function createDriveFiles({ signIn, now, fetch, wait, addresses = GOOGLE 
     return create(name, { name, mimeType: TYPES[name], parents: [folder.id] });
   }
 
+  /** Saves the search for a file that was found before. It may have been put in the bin since then. */
+  async function withFile<T>(name: FileName, work: (id: string) => Promise<{ file: DriveFile; result: T }>): Promise<T> {
+    const id = known.get(name)?.id;
+    if (id) {
+      known.delete(name); // After a problem, the next attempt searches again.
+      const { file, result } = await work(id);
+      known.set(name, file);
+      if (!file.trashed) return result;
+    }
+    return (await work((await findOrCreate(name)).id)).result;
+  }
+
   async function upload(id: string, content: Buffer, type: string): Promise<DriveFile> {
     const path = `/upload/drive/v3/files/${id}`;
     if (content.length <= ONE_STEP) {
@@ -83,10 +96,10 @@ export function createDriveFiles({ signIn, now, fetch, wait, addresses = GOOGLE 
 
   const versionOf = (file: DriveFile | undefined) => (Number(file?.size ?? 0) > 0 ? file?.headRevisionId : undefined);
 
-  const asNotes = async (response: Response): Promise<Notes> => {
-    const { appProperties = {} } = await asFile(response);
+  const asNotes = async (response: Response): Promise<{ file: DriveFile; result: Notes }> => {
+    const file = await asFile(response);
     const time = Date.parse(response.headers.get('date') ?? '');
-    return { notes: appProperties, time: Number.isNaN(time) ? now() : new Date(time) };
+    return { file, result: { notes: file.appProperties ?? {}, time: Number.isNaN(time) ? now() : new Date(time) } };
   };
 
   return {
@@ -103,21 +116,20 @@ export function createDriveFiles({ signIn, now, fetch, wait, addresses = GOOGLE 
       return { content: await send({ path: `/drive/v3/files/${file.id}`, query: { alt: 'media' }, timeout: LONG }, read), version };
     },
     async write(name, content) {
-      const { id } = await findOrCreate(name);
-      const file = await upload(id, content, TYPES[name]);
+      const file = await withFile(name, async (id) => {
+        const sent = await upload(id, content, TYPES[name]);
+        return { file: sent, result: sent };
+      });
       const version = versionOf(file);
       if (file.md5Checksum !== createHash('md5').update(content).digest('hex') || version === undefined) {
         throw new ServiceError('drive', 'data', 'the checksum of the uploaded file differs');
       }
       return { version };
     },
-    async notes(name) {
-      const { id } = await findOrCreate(name);
-      return send({ path: `/drive/v3/files/${id}`, query: { fields: FIELDS } }, asNotes);
-    },
-    async note(name, notes) {
-      const id = known.get(name)?.id ?? (await findOrCreate(name)).id;
-      return send({ method: 'PATCH', path: `/drive/v3/files/${id}`, query: { fields: FIELDS }, body: JSON.stringify({ appProperties: notes }) }, asNotes);
+    notes: (name) => withFile(name, (id) => send({ path: `/drive/v3/files/${id}`, query: { fields: FIELDS } }, asNotes)),
+    note(name, notes) {
+      const body = JSON.stringify({ appProperties: notes });
+      return withFile(name, (id) => send({ method: 'PATCH', path: `/drive/v3/files/${id}`, query: { fields: FIELDS }, body }, asNotes));
     },
   };
 }

@@ -298,6 +298,15 @@ This is a small throwaway script on Bela's Mac. It reads the keys from the Keych
 | Titles with a style | 24%. The fewest are "slow-burning", with 29. The word lists were widened afterwards, and the next refresh shows the effect. Below half, but Bela keeps the filter (section 5) |
 | Titles read more than once | 700 of the 11,775 titles that were read. Some are in both lists, but at least 364 have an unknown cause. In a check with 5 more requests, all 60 popular titles that were tried were in the list |
 
+**Google Drive, tried on 30 December 2026** with Bela's own Google project and a copy of the real data (11,075 titles, 11 entries):
+
+| Check | Result |
+|---|---|
+| First upload after the sign-in | 8 seconds: 6 for the movie list, 2 for my data |
+| A new Mac | Lists and titles came from Drive, with 1 catalogue request. The scores followed in 98 seconds, with 57 requests |
+| Upload at exit | The change had arrived 2.9 seconds after the exit began, and the app had ended after 4.0 seconds, with six requests. Two of them were unnecessary and were removed afterwards |
+| Takeover | The first window noticed it within a minute, and later showed the rating that was given in the second one |
+
 ## 13. Slices
 
 | # | Slice | Bela can afterwards |
