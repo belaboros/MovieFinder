@@ -1,7 +1,7 @@
 import { existsSync, renameSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { isDeepStrictEqual } from 'node:util';
+import { later, mergeMyData, type MyData } from '../domain/my-data.ts';
 import type { Store, SyncState, TitleDetails } from '../domain/services.ts';
 import type { ListedTitle } from '../domain/title-list.ts';
 import type { Title } from '../domain/title.ts';
@@ -14,6 +14,7 @@ const COLUMNS = 'id, kind, imdb_id, tmdb_id, name, year, overview, genres, poste
 
 const NOTHING_YET: SyncState = {
   country: null,
+  countryChanged: null,
   job: null,
   step: null,
   phase: 0,
@@ -123,7 +124,7 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
   const db = openOrStartAgain(file, now);
   const mine = myTables(db);
   const secondCopy = createSecondCopy(join(dirname(file), 'my-data.json'), now);
-  const copy = copyLater(secondCopy, () => mine.everything(state().country), log);
+  const copy = copyLater(secondCopy, () => mine.everything(state()), log);
   const byName = new Intl.Collator('en', { sensitivity: 'base', numeric: true });
 
   function inOneStep<T>(work: () => T): T {
@@ -143,7 +144,10 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
     return { ...NOTHING_YET, ...(row ? JSON.parse(String(row.value)) : {}) };
   }
   function saveState(change: Partial<SyncState>): void {
-    db.prepare('INSERT OR REPLACE INTO state VALUES (1, ?)').run(JSON.stringify({ ...state(), ...change }));
+    const before = state();
+    const isMoved = change.country !== undefined && change.country !== before.country;
+    const countryChanged = isMoved ? later(before.countryChanged, now()) : before.countryChanged;
+    db.prepare('INSERT OR REPLACE INTO state VALUES (1, ?)').run(JSON.stringify({ ...before, countryChanged, ...change }));
   }
 
   const insert = db.prepare(`INSERT OR REPLACE INTO staging (${COLUMNS}) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
@@ -152,24 +156,31 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
 
   const IS_ADDED = `s.offer <> 'gone' AND NOT EXISTS (SELECT 1 FROM titles t WHERE t.id = s.id AND t.offer <> 'gone')`;
 
+  /** Saves only what differs. */
+  function takeOver(data: MyData, known: MyData): void {
+    const before = new Map(known.entries.map((entry) => [entry.id, JSON.stringify(entry)]));
+    inOneStep(() => {
+      data.entries.filter((entry) => before.get(entry.id) !== JSON.stringify(entry)).forEach(mine.saveEntry);
+      if (data.preferencesChanged !== known.preferencesChanged) mine.savePreferences(data.preferences, data.preferencesChanged);
+    });
+  }
+
   /**
    * Takes what is newer in the second copy, which is everything after a damaged database.
    * It runs at each start, so an interrupted attempt is repeated before the copy is written again.
    */
   function restore(): void {
     const saved = secondCopy.read();
-    const known = mine.everything(state().country);
-    if (isDeepStrictEqual(saved, known)) return;
-    const times = new Map(known.entries.map(({ id, changed }) => [id, changed]));
-    const newer = saved?.entries.filter(({ id, changed }) => changed > (times.get(id) ?? '')) ?? [];
-    inOneStep(() => {
-      newer.forEach(mine.saveEntry);
-      if (saved && (saved.preferencesChanged ?? '') > (known.preferencesChanged ?? '')) {
-        mine.savePreferences(saved.preferences, saved.preferencesChanged);
-      }
-    });
-    if (newer.length) log(`Restored ${newer.length} entries from the second copy of my data`);
-    copy.soon();
+    if (!saved) return copy.soon();
+    const known = mine.everything(state());
+    // The country of the copy comes without its list of titles, so it is left out.
+    const other = { ...saved, country: known.country, countryChanged: known.countryChanged };
+    const { data, changesMine, changesOther } = mergeMyData(known, other, now());
+    if (changesMine) {
+      takeOver(data, known);
+      log('Took over newer entries or preferences from the second copy of my data');
+    }
+    if (changesMine || changesOther || saved.country !== known.country) copy.soon();
   }
   restore();
 
@@ -251,12 +262,12 @@ export function openStore(file: string, now: () => Date, log: (text: string) => 
     entry: mine.entry,
     saveEntry(id, entry) {
       if (!db.prepare('SELECT 1 FROM titles WHERE id = ?').get(id)) throw new Error('This title is unknown');
-      mine.saveEntry({ id, ...entry, changed: now().toISOString() });
+      mine.saveEntry({ id, ...entry, changed: later(mine.lastChange(id), now()) });
       copy.soon();
     },
     preferences: () => mine.preferences().value,
     savePreferences(preferences) {
-      mine.savePreferences(preferences, now().toISOString());
+      mine.savePreferences(preferences, later(mine.preferences().changed, now()));
       copy.soon();
     },
     countRequest(service) {

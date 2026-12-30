@@ -47,6 +47,8 @@ export interface Secrets {
 /** Where the movie data stands. It survives an exit or a crash. */
 export interface SyncState {
   country: string | null;
+  /** When the country was chosen. The store keeps it. */
+  countryChanged: string | null;
   job: Job | null;
   step: Step | null;
   /** Which part of the job is running, and the saved position in it. */

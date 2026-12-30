@@ -193,7 +193,7 @@ Scores and styles both come from MDBList, which allows only local caching for 7 
 
 **Start (UJ-1).** The window shows the local list at once. In the background, the app asks Drive whether its files changed since the last synchronization, reads only what did, and updates the window. It then uploads what an earlier exit could not. The same happens after a takeover and when the connection returns.
 
-**Merging.** Whether to synchronize is decided by comparing versions. What wins is decided per title: the newest change (P-12). Preferences, with the country, are one unit, and the newest wins. So nothing is lost when two computers both have changes. `my-data.json` is read again directly before it is written, and it is written last. The catalogue is written only when the local one was refreshed more recently or is for the country in the merged preferences. Only a confirmed upload clears "changes not uploaded".
+**Merging.** Whether to synchronize is decided by comparing versions. What wins is decided per title: the newest change (P-12). Preferences are one unit, the country is another, and the newest wins. So nothing is lost when two computers both have changes. `my-data.json` is read again directly before it is written, and it is written last. The catalogue is written only when the local one was refreshed more recently or is for the country in the merged preferences. Only a confirmed upload clears "changes not uploaded".
 
 **By hand (UJ-3).** "Synchronize now" does the same at any time. "Replace the copy in Drive" and "Replace the data on this Mac" make one side equal to the other. If that side has something newer, a warning says what, and Bela must approve. Data on the Mac is set aside before it is replaced.
 
