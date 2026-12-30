@@ -198,7 +198,7 @@ IDs are not reused. P-5 is now part of PREF-5. P-18 was replaced by DATA-9 and B
 | ID | Proposal | Reason |
 |---|---|---|
 | P-27 | Run the automated tests against invented data in the same format as the data sources, not against the live sources. | Tests stay repeatable and use no requests. The repository is public, so real responses are not stored in it. |
-| P-29 | On every pull request, GitHub runs the tests and quality checks and checks that the architecture documentation is up to date. Merging is blocked when any of them fails. | This makes DEV-10 and DEV-11 hold without relying on anyone's memory. |
+| P-29 | On every pull request, GitHub runs the tests and quality checks and checks that the architecture documentation is up to date. Merging is blocked when any of them fails. Only the acceptance tests on a Mac are skipped when a pull request changes nothing but documentation. A pre-commit hook already runs the type check, the linter and the quality checks before each commit. | This makes DEV-10 and DEV-11 hold without relying on anyone's memory. |
 | P-30 | Export the diagrams as SVG with system fonts, and show them in Markdown pages. | GitHub does not display HTML files as pages, and the default style loads fonts from Google. |
 | P-31 | Reject code when a function has a cyclomatic complexity above 10 or a cognitive complexity above 15, when modules depend on each other in a circle, or when a stable module depends on a less stable one. | These are common starting limits and can be tuned later. |
 | P-32 | Report afferent and efferent coupling per module, without a fixed limit at first. | Good values depend on the role of the module. The rules on circles and stability in P-31 already catch the harmful cases. |
