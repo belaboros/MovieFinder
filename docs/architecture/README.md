@@ -42,4 +42,4 @@ MovieFinder is a desktop application for the Mac. It helps the user find the nex
 
 Every pull request updates these pages (DEV-11). `npm run quality` fails when the metrics are old, when a module is missing from the component diagram or catalogue, or when a diagram is missing. It cannot judge the text, so a reviewer still has to read that.
 
-The diagrams are drawn with [Diagram Design](https://github.com/cathrynlavery/diagram-design) in its "graphite" style. The `.html` files are the sources, and the `.svg` files are exported from them.
+The diagrams are drawn with [Diagram Design](https://github.com/cathrynlavery/diagram-design) in its "graphite" style. The `.html` files are the sources, and the `.svg` files are exported from them. A stick man stands for a human user, and a rectangle for software.
