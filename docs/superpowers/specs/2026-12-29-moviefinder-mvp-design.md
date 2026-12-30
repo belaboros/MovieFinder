@@ -304,7 +304,7 @@ This is a small throwaway script on Bela's Mac. It reads the keys from the Keych
 |---|---|
 | First upload after the sign-in | 8 seconds: 6 for the movie list, 2 for my data |
 | A new Mac | Lists and titles came from Drive, with 1 catalogue request. The scores followed in 98 seconds, with 57 requests |
-| Upload at exit | The change had arrived 2.9 seconds after the exit began, and the app had ended after 4.0 seconds, with six requests. Two of them were unnecessary and were removed afterwards |
+| Upload at exit | The change had arrived 2.9 seconds after the exit began, and the app had ended after 4.0 seconds, with six requests. After two unnecessary ones were removed: 1.7 and 2.7 seconds |
 | Takeover | The first window noticed it within a minute, and later showed the rating that was given in the second one |
 
 ## 13. Slices

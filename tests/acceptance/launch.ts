@@ -86,7 +86,12 @@ interface LaunchOptions {
 async function answerQuestion(window: Page): Promise<void> {
   await window.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
   const question = window.getByRole('alertdialog').filter({ hasText: 'Refresh the movie data?' });
-  if (await question.isVisible()) await question.getByRole('button').last().click();
+  if (!(await question.isVisible())) return;
+  await question.getByRole('button').last().click();
+  // The list gets the keyboard back in the next frame. A key that is pressed in that same frame would not scroll.
+  await question.waitFor({ state: 'hidden' });
+  await window.waitForFunction(() => document.activeElement?.tagName === 'MAIN');
+  await untilAtRest(window);
 }
 
 /** Starts the test build with its own data folder. Run `npm run build:test` first. */
@@ -100,13 +105,9 @@ export async function launchApp(opts: LaunchOptions = {}): Promise<Launched> {
   return { app, window, userData };
 }
 
-/**
- * Focuses the element and presses the key once the page rests. The focus itself scrolls the element into view, and
- * Chromium drops the scrolling of a key that is pressed before that has been drawn. No person is that fast.
- */
-export async function pressAtRest(target: Locator, key: string): Promise<void> {
-  await target.focus();
-  await target.evaluate(async () => {
+/** Until the page has not scrolled for five frames. */
+const untilAtRest = (window: Page) =>
+  window.evaluate(async () => {
     const main = document.querySelector('main');
     const frame = () => new Promise((done) => requestAnimationFrame(done));
     for (let still = 0, last = -1; still < 5; await frame()) {
@@ -114,5 +115,13 @@ export async function pressAtRest(target: Locator, key: string): Promise<void> {
       last = main?.scrollTop ?? last;
     }
   });
+
+/**
+ * Focuses the element and presses the key once the page rests. The focus itself scrolls the element into view, and
+ * Chromium drops the scrolling of a key that is pressed before that has been drawn. No person is that fast.
+ */
+export async function pressAtRest(target: Locator, key: string): Promise<void> {
+  await target.focus();
+  await untilAtRest(target.page());
   await target.press(key);
 }
