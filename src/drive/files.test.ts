@@ -114,9 +114,10 @@ test('goes on when Google has ended the access early', async () => {
 describe('P-11: the in-use marker', () => {
   const start = async (computer: string, renewEvery = 60_000) => {
     const onLost = vi.fn();
-    const marker = createMarker({ files: await connectMac(), me: { computer, name: `Mac ${computer}` }, onLost, log: () => {}, renewEvery });
+    const files = await connectMac();
+    const marker = createMarker({ files, me: { computer, name: `Mac ${computer}` }, onLost, log: () => {}, renewEvery });
     onTestFinished(() => marker.stop());
-    return { marker, onLost };
+    return { marker, onLost, files };
   };
 
   test('tells which other computer uses MovieFinder, until that has ended', async () => {
@@ -147,6 +148,19 @@ describe('P-11: the in-use marker', () => {
     await two.marker.takeOver();
     await vi.waitFor(() => expect(one.onLost).toHaveBeenCalledWith(expect.objectContaining({ name: 'Mac two' })));
     await one.marker.release();
+    expect(google.file('in-use.json')!.appProperties.computer).toBe('two');
+  });
+
+  test('a takeover stays when the other computer is just renewing', async () => {
+    const [one, two] = [await start('one', 20), await start('two')];
+    await one.marker.claim();
+    const { note } = one.files;
+    one.files.note = async (...change) => {
+      one.files.note = note;
+      await two.marker.takeOver();
+      return note(...change);
+    };
+    await vi.waitFor(() => expect(one.onLost).toHaveBeenCalledWith(expect.objectContaining({ name: 'Mac two' })));
     expect(google.file('in-use.json')!.appProperties.computer).toBe('two');
   });
 });

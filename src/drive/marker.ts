@@ -33,6 +33,8 @@ export function createMarker({ files, me, onLost, log, renewEvery = 60_000 }: Op
     const notes = await files.notes(FILE);
     if (!timer) return;
     const marker = toMarker(notes);
+    // Only the time, because another computer can take over just before this arrives.
+    if (marker?.computer === me.computer) return void (await files.note(FILE, { renewed: notes.time.toISOString() }));
     if (!marker || !isInUse(marker, me.computer, notes.time)) return void (await sign(notes.time));
     stop();
     onLost(marker);
