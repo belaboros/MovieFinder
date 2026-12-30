@@ -48,7 +48,7 @@ Approving the plan accepts these additions to the design and the prototype.
 |---|---|
 | **A Google project in Personal mode** | Only the account that created it can sign in. Google then needs no review, shows no warning, and does [not end the sign-in after 7 days](https://support.google.com/cloud/answer/15549945) as it does for a project in testing |
 | **Access only to files that MovieFinder made** (`drive.file`) | MovieFinder cannot see anything else in Bela's Drive. Google counts this access as [not sensitive](https://developers.google.com/workspace/drive/api/guides/api-specific-auth) |
-| **Google Drive can be skipped in setup.** The row stays in Preferences | The app also works without it. The question at exit then says that the data is only on this Mac |
+| **Google Drive can be skipped in setup.** The row stays in Preferences | The app also works without it. The side bar then says that the data is only on this Mac |
 | **The country belongs to the preferences** when two copies are merged | Without its own time of change, an old copy could bring the old country back. A merge never starts a full download by itself: that costs about 600 of 1,000 requests, so MovieFinder asks first |
 | **Upload at exit without a question,** instead of asking each time (STORE-4) | Bela's journey UJ-2. The question at exit disappears, also when there is nothing to upload |
 | **Replacing keeps a way back.** Before the data on the Mac is replaced, it is set aside there. Google keeps earlier versions of its files for a time | A wrong click must not cost the lists |
