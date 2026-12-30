@@ -117,9 +117,15 @@ const untilAtRest = (window: Page) =>
   });
 
 /**
- * Focuses the element and presses the key once the page rests. The focus itself scrolls the element into view, and
- * Chromium drops the scrolling of a key that is pressed before that has been drawn. No person is that fast.
+ * Presses a key that scrolls, once the page rests. Chromium drops the scrolling of a key that is pressed before an earlier
+ * scrolling has been drawn. No person is that fast.
  */
+export async function scrollWith(window: Page, key: string): Promise<void> {
+  await untilAtRest(window);
+  await window.keyboard.press(key);
+}
+
+/** The same, starting at an element. The focus itself also scrolls, to bring the element into view. */
 export async function pressAtRest(target: Locator, key: string): Promise<void> {
   await target.focus();
   await untilAtRest(target.page());
