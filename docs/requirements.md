@@ -84,7 +84,7 @@ The owner asked for "all the ratings proposed by you and me". This is read as th
 | STORE-1 | Data is kept in durable cloud storage, which is Google Drive. *Decided 29 December 2026.* |
 | STORE-2 | The cloud data is synchronized to the local disk, and the application works with that local copy. *Decided 29 December 2026.* |
 | STORE-3 | The movie data and the personal preferences are uploaded to the cloud storage. Scores and styles are not uploaded, because MDBList allows only local caching for 7 days. After a restore they are downloaded again. *Decided 29 December 2026.* |
-| STORE-4 | When the application exits and the Mac has something newer than Google Drive, it uploads without asking. This replaces the earlier rule to ask first. *Decided 30 December 2026.* |
+| STORE-4 | When the application exits and the Mac has something newer than Google Drive, it uploads without asking. This replaces the earlier rule to ask first. The owner chose this over also uploading during use, so changes made since the last synchronization are not yet in Google Drive. *Decided 30 December 2026.* |
 | STORE-5 | The user can synchronize by hand at any time, and can also replace the data in Google Drive or on the Mac with the other side. If the side to be replaced has something newer, the application warns the user, who must approve. *Decided 30 December 2026.* |
 | STORE-6 | The user connects Google Drive by signing in to Google in the application. The application confirms each upload. The owner first creates a free, private Google project once. *Decided 29 December 2026.* |
 | STORE-7 | When the application starts, it compares the local data with Google Drive and gets what is newer there. *Decided 30 December 2026.* |
