@@ -1,0 +1,35 @@
+name: Security scan
+
+# Every day, because a vulnerability can become known while nothing changes here.
+# On Mondays it runs after the weekly CodeQL scan. A pull request that changes this file tries it.
+on:
+  schedule:
+    - cron: '10 6 * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/security-scan.yml
+
+permissions:
+  contents: read
+
+jobs:
+  libraries-and-secrets:
+    uses: ./.github/workflows/libraries-and-secrets.yml
+
+  # CodeQL itself is green when it has found something, so its open findings on main are counted here.
+  code-findings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      security-events: read
+    steps:
+      - name: CodeQL has no open finding
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/code-scanning/alerts?state=open&ref=refs/heads/main&per_page=100" \
+            --jq '.[].number' > open.txt
+          # Everyone can read this log, so it shows only how many there are.
+          echo "Open findings: $(wc -l < open.txt). Details: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/security/code-scanning"
+          test ! -s open.txt
