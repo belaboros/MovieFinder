@@ -117,7 +117,8 @@ export interface InUseMarker {
 export interface CloudState {
   /** Invented once, to tell this computer from others. */
   computer: string | null;
-  computerName: string | null;
+  /** The Mac that it was invented on. A copied data folder does not fit its new Mac. */
+  mac: string | null;
   /** The versions of the files in Drive that this Mac has read or written. */
   seen: Versions;
   /** Identifies my data and the movie data as they are in Drive. Anything else is not uploaded yet. */
@@ -125,7 +126,7 @@ export interface CloudState {
   sentMovieData: string | null;
   lastSynchronized: string | null;
 }
-export const NO_CLOUD: CloudState = { computer: null, computerName: null, seen: {}, sentMyData: null, sentMovieData: null, lastSynchronized: null };
+export const NO_CLOUD: CloudState = { computer: null, mac: null, seen: {}, sentMyData: null, sentMovieData: null, lastSynchronized: null };
 
 /** What the window shows about the copy in Google Drive. */
 export interface CloudStatus {

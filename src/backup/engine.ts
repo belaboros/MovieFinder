@@ -13,7 +13,7 @@ interface Options {
   signIn: SignIn;
   files: DriveFiles;
   createMarker(options: { me: { computer: string; name: string }; onLost(to: Marker): void }): InUseMarker;
-  computerName: string;
+  mac: { id: string; name: string };
   store: Pick<Store, 'state' | 'saveState' | 'myData' | 'setMyData' | 'exportCatalogue'>;
   sync: Pick<Sync, 'adopt'>;
   now(): Date;
@@ -46,14 +46,14 @@ export function createBackup(options: Options): Backup {
 
   /** A copied data folder, for example on a new Mac, must not pass for the old Mac. */
   function computer(): string {
-    const { computer: known, computerName } = cloud();
-    if (known && computerName === options.computerName) return known;
+    const { computer: known, mac } = cloud();
+    if (known && mac === options.mac.id) return known;
     const fresh = randomUUID();
-    saveCloud({ computer: fresh, computerName: options.computerName });
+    saveCloud({ computer: fresh, mac: options.mac.id });
     return fresh;
   }
   let marker: InUseMarker | undefined;
-  const inUse = () => (marker ??= options.createMarker({ me: { computer: computer(), name: options.computerName }, onLost: giveWay }));
+  const inUse = () => (marker ??= options.createMarker({ me: { computer: computer(), name: options.mac.name }, onLost: giveWay }));
 
   function isMyDataWaiting(): boolean {
     const mine = store.myData();

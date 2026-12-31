@@ -37,6 +37,7 @@ interface Mac {
   keychain: { locked: boolean };
   log: string[];
   mark(id: string, mark?: Mark, on?: boolean): void;
+  rename(to: string): void;
   /** As after the end of the app. */
   restart(): Backup;
   marks(): Record<string, string>;
@@ -75,8 +76,9 @@ function newMac(name: string, renewEvery = MINUTE): Mac {
       return true;
     },
   };
+  const mac = { id: `id of ${name}`, name };
   const create = () => createBackup({
-    signIn, files, store, sync, now, onStatus: () => {}, log: (line) => log.push(line), computerName: name, retryEvery: 20,
+    signIn, files, store, sync, now, onStatus: () => {}, log: (line) => log.push(line), mac, retryEvery: 20,
     createMarker: (options) => createMarker({ ...options, files, log: () => {}, renewEvery }),
   });
   const started: Backup[] = [];
@@ -91,7 +93,7 @@ function newMac(name: string, renewEvery = MINUTE): Mac {
     store.close();
   });
   return {
-    backup, store, folder, adopted, busy, network, keychain, log, restart,
+    backup, store, folder, rename: (to) => void (mac.name = to), adopted, busy, network, keychain, log, restart,
     mark: (id, mark = 'watchlist', on = true) => store.saveEntry(id, changeEntry(store.entry(id), { mark, on })),
     marks: () => Object.fromEntries(store.myData().entries.map(({ id, watched, onWatchlist, onBlacklist }) => [id, (watched ? 'w' : '') + (onWatchlist ? 'l' : '') + (onBlacklist ? 'b' : '')])),
   };
@@ -508,6 +510,14 @@ describe('what goes wrong around the use', () => {
     two.store.saveState({ cloud: one.store.state().cloud });
     await two.backup.connect(CLIENT);
     expect(two.backup.status().usedBy).toBe('One');
+  });
+
+  test('a Mac that got another name after a crash is still the same one', async () => {
+    const mac = await usedMac('BB MacBook Pro');
+    mac.rename('mac');
+    const again = mac.restart();
+    await again.start();
+    expect(again.status()).toMatchObject({ connection: 'connected', usedBy: null });
   });
 
   test('a list from the future does not stop newer ones', async () => {
