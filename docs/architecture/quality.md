@@ -45,6 +45,7 @@ These checks run before each commit and on every pull request. Most were added b
 |---|---|
 | Before each commit | Type check, linter and quality checks, by the hook in `.githooks/`. `npm install` switches it on |
 | On every pull request | The same, the unit tests, a search for vulnerable libraries, CodeQL, and the acceptance tests |
+| Every day | A search for vulnerable libraries, for secrets in all commits, and for open findings of CodeQL |
 | Before every release | All of these again, and a search for secrets |
 
 The hook can be skipped, and it reads the files on the disk instead of the commit. So the checks on the pull request decide.

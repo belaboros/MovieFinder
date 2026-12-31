@@ -80,24 +80,7 @@ jobs:
   libraries-and-secrets:
     needs: version
     if: needs.version.outputs.build == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: 24
-      - name: No library has a known vulnerability, however small
-        run: npm audit --package-lock-only --audit-level=low
-      - name: No key or password in any commit
-        run: >
-          docker run --rm --network none -v "$GITHUB_WORKSPACE:/repo:ro" -e GIT_CONFIG_COUNT=1
-          -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo
-          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
-          git /repo --redact --no-banner
+    uses: ./.github/workflows/libraries-and-secrets.yml
 
   package:
     needs: version
