@@ -184,7 +184,7 @@ The app creates a visible folder `MovieFinder` (P-9) with three files:
 |---|---|
 | `my-data.json` | My entries and preferences |
 | `catalogue.json.gz` | Titles of the current country, **without scores and styles** |
-| `in-use.json` | Which computer is using the app, renewed every minute |
+| `in-use.json` | Which computer is using the app, renewed every minute. A Mac recognizes itself by its hardware ID, because its network name can change every day. The ID itself is not uploaded |
 
 Scores and styles both come from MDBList, which allows only local caching for 7 days, so they are left out. After a restore they are downloaded again, in about 55 requests.
 
@@ -297,6 +297,16 @@ This is a small throwaway script on the owner's Mac. It reads the keys from the 
 | Titles with a score | IMDb 99%, TMDB 98%, Popcornmeter 76%, Tomatometer 64%, Metacritic 54%. 22 titles have none |
 | Titles with a style | 24%. The fewest are "slow-burning", with 29. The word lists were widened afterwards, and the next refresh shows the effect. Below half, but the owner keeps the filter (section 5) |
 | Titles read more than once | 700 of the 11,775 titles that were read. Some are in both lists, but at least 364 have an unknown cause. In a check with 5 more requests, all 60 popular titles that were tried were in the list |
+
+**First real refresh on 31 December 2026,** 33 hours after the first download, with version 0.4.0 on the owner's Mac:
+
+| Measured | Result |
+|---|---|
+| Time and requests | 52 seconds, with 4 catalogue and 56 MDBList requests. The 66 above are for 31 days |
+| Titles | 6 new, all with scores. 19 no longer offered, so 11,062 are left |
+| Changed scores | 610 titles |
+| Titles with a style | 26%, up from 24%, probably because of the wider word lists |
+| The owner's lists and ratings | All 91 entries unchanged |
 
 **Google Drive, tried on 30 December 2026** with the owner's own Google project and a copy of the real data (11,075 titles, 11 entries):
 

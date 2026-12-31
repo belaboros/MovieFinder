@@ -1,4 +1,3 @@
-import { hostname } from 'node:os';
 import { join } from 'node:path';
 import { createBackup } from '../backup/engine.ts';
 import { createCatalogue } from '../catalogue/client.ts';
@@ -22,6 +21,7 @@ import { createKeychain } from '../secrets/keychain.ts';
 import { openStore } from '../store/database.ts';
 import { createSync } from '../sync/engine.ts';
 import { createLog } from './log.ts';
+import { thisMac } from './this-mac.ts';
 
 /** Where the services are. Left out in normal use, so that the real ones are used. */
 export interface Addresses {
@@ -70,9 +70,6 @@ export interface Connected {
   /** Saves what is still waiting. To be called when the app ends. */
   close(): void;
 }
-
-/** The part of the address that a Mac adds to its own name. */
-const computerName = () => hostname().replace(/\.(local|lan|home)$/i, '').replaceAll('-', ' ');
 
 export function connect({ folder, addresses, onStatus, onCloudStatus, openInBrowser }: Options): Connected {
   const now = () => new Date();
@@ -130,7 +127,7 @@ export function connect({ folder, addresses, onStatus, onCloudStatus, openInBrow
     now,
     log,
     onStatus: onCloudStatus,
-    computerName: computerName(),
+    mac: thisMac(),
     createMarker: (options) => createMarker({ ...options, files, log, renewEvery: addresses.renewMarkerEvery }),
   });
   const posters = createPosters({
